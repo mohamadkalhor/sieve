@@ -101,7 +101,11 @@ def post_token(
     # "owner" carries admin, and a missing record must not grant more than the
     # seat the token was made for. Refusing outright would strand a token that
     # still works for reading, so the fallback is the smallest role there is.
-    allowed = set(ROLE_SCOPES.get(who.role if who else "viewer", frozenset())) | {"telemetry"}
+    allowed = set(ROLE_SCOPES.get(who.role if who else "viewer", frozenset()))
+    # Telemetry moves every seat's health, so only the owner (who holds
+    # `admin`) may hand it to a machine (review M6).
+    if "admin" in allowed:
+        allowed.add("telemetry")
     wanted = set(body.get("scopes") or ["read"])
     if bearer(request.headers.get("authorization")):
         # A key never mints scopes its own principal lacks.

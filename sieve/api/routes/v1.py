@@ -19,7 +19,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from sieve.api.auth import Token, actor_for, owner_of_request, require_read
 from sieve.api.auth import require as require_scope
-from sieve.api.sse import events
+from sieve.api.sse import EVERYONE, Everyone, events
 from sieve.api.v1_models import (
     ModelsPage,
     Recommendation,
@@ -166,8 +166,21 @@ def load_profile(
 
 
 def log_decision(
-    store: Store, profile: str, kind: Any, actor: str, before: Any, after: Any, reason: str
+    store: Store,
+    profile: str,
+    kind: Any,
+    actor: str,
+    before: Any,
+    after: Any,
+    reason: str,
+    *,
+    owner_id: str | Everyone | None,
 ) -> Decision:
+    """Store a decision and tell the readers it belongs to.
+
+    `owner_id` is whose seat or axis it is, so the event stream sends it to
+    that person alone; a source pull, which every seat shares, passes `EVERYONE`.
+    """
     decision = Decision(
         id=uuid.uuid4().hex[:12],
         at=datetime.now(UTC),
@@ -179,7 +192,9 @@ def log_decision(
         reason=reason,
     )
     store.add_decision(decision)
-    events.publish("decision", {"profile": profile, "kind": kind, "reason": reason})
+    events.publish(
+        "decision", {"profile": profile, "kind": kind, "reason": reason}, owner_id=owner_id
+    )
     return decision
 
 
@@ -289,6 +304,7 @@ def post_axis(
         None,
         value.model_dump(mode="json"),
         f"axis {value.name} created by {token.name}",
+        owner_id=owner_id,
     )
     return axis_control.row(store, value.name, value.modality, owner_id)
 
@@ -316,7 +332,14 @@ def put_axis(
     axis_control.put(store, value, builtin=False, owner_id=owner_id)
     after = axis_control.row(store, name, value.modality, owner_id)
     log_decision(
-        store, name, "weights", token.name, before, after, f"axis {name} updated by {token.name}"
+        store,
+        name,
+        "weights",
+        token.name,
+        before,
+        after,
+        f"axis {name} updated by {token.name}",
+        owner_id=owner_id,
     )
     return after
 
@@ -345,7 +368,7 @@ def delete_axis(
     reason = f"axis {name} deleted by {token.name}"
     if users:
         reason += "; profile weights set to 0"
-    log_decision(store, name, "weights", token.name, before, None, reason)
+    log_decision(store, name, "weights", token.name, before, None, reason, owner_id=owner_id)
     return {"deleted": name, "profiles_zeroed": users}
 
 
@@ -744,11 +767,28 @@ def _save(
     saver.save_profile(cfg.profiles_dir, profile)
 
 
-def log_effort(store: Store, name: str, actor: str, before: str | None, after: str | None) -> None:
+def log_effort(
+    store: Store,
+    name: str,
+    actor: str,
+    before: str | None,
+    after: str | None,
+    *,
+    owner_id: str | None,
+) -> None:
     """A changed effort is its own decision, so the history says it in words."""
     reason = control.effort_change(before, after)
     if reason is not None:
-        log_decision(store, name, "policy", actor, {"effort": before}, {"effort": after}, reason)
+        log_decision(
+            store,
+            name,
+            "policy",
+            actor,
+            {"effort": before},
+            {"effort": after},
+            reason,
+            owner_id=owner_id,
+        )
 
 
 @router.put("/profiles/{name}")
@@ -797,8 +837,16 @@ def put_profile(
         before.model_dump(mode="json") if before else None,
         profile.model_dump(mode="json"),
         f"profile {name} replaced by {token.name}",
+        owner_id=owner_id,
     )
-    log_effort(store, name, token.name, before.effort if before else None, profile.effort)
+    log_effort(
+        store,
+        name,
+        token.name,
+        before.effort if before else None,
+        profile.effort,
+        owner_id=owner_id,
+    )
     return {**profile.model_dump(mode="json"), "warnings": warnings}
 
 
@@ -824,7 +872,14 @@ def patch_weights(
     except ValueError as exc:
         return error(400, "bad_weights", str(exc))
     log_decision(
-        store, name, "weights", token.name, profile.weights, weights, f"weights set by {token.name}"
+        store,
+        name,
+        "weights",
+        token.name,
+        profile.weights,
+        weights,
+        f"weights set by {token.name}",
+        owner_id=owner_id,
     )
     return updated
 
@@ -895,6 +950,7 @@ def post_profile(
         None,
         updated.model_dump(mode="json"),
         f"created by {token.name}, cloned from {source}",
+        owner_id=owner_id,
     )
     return updated
 
@@ -946,8 +1002,9 @@ def put_profile_settings(
         before.model_dump(mode="json"),
         after.model_dump(mode="json"),
         f"settings set by {token.name}",
+        owner_id=owner_id,
     )
-    log_effort(store, name, token.name, before.effort, after.effort)
+    log_effort(store, name, token.name, before.effort, after.effort, owner_id=owner_id)
     return {**after.model_dump(mode="json"), "warnings": warnings}
 
 
@@ -995,6 +1052,7 @@ def put_cost_multipliers(
             before,
             after,
             f"default cost multipliers set by {token.name}",
+            owner_id=owner_id,
         )
     return after
 
@@ -1248,6 +1306,7 @@ def rename_profile(
             before.model_dump(mode="json"),
             rewritten.model_dump(mode="json"),
             f"purpose of {name} rewritten by {token.name}",
+            owner_id=owner_id,
         )
         if not new:
             return rewritten
@@ -1270,6 +1329,7 @@ def rename_profile(
         held.model_dump(mode="json"),
         after.model_dump(mode="json") if after else None,
         f"renamed {name} to {new}",
+        owner_id=owner_id,
     )
     return after
 
@@ -1371,6 +1431,7 @@ def evaluate(request: Request, name: str, authorization: Auth = None, _: Read = 
             "ranked": len([r for r in ranking.ranks if r.position > 0]),
             "leader": next((r.model_id for r in ranking.ranks if r.position > 0), None),
         },
+        owner_id=owner_id,
     )
     policy = deps.policy
     chain = decision = None
@@ -1565,7 +1626,9 @@ def post_apply(
         from sieve.api import aio as _aio
 
         return error(503, "store_busy", _aio.store_busy_message(busy), retry_after=2)
-    events.publish("apply", {"targets": [r.target for r in results], "actor": token.name})
+    events.publish(
+        "apply", {"targets": [r.target for r in results], "actor": token.name}, owner_id=owner_id
+    )
     return results
 
 
@@ -2046,9 +2109,16 @@ def _pull_source(
         for refusal in intake.refused
     ]
     log_decision(
-        store, name, "pull", token.name, None, {"added": added}, f"pulled {name}: {added} new rows"
+        store,
+        name,
+        "pull",
+        token.name,
+        None,
+        {"added": added},
+        f"pulled {name}: {added} new rows",
+        owner_id=EVERYONE,
     )
-    events.publish("pull", {"source": name, "added": added, "job": job})
+    events.publish("pull", {"source": name, "added": added, "job": job}, owner_id=EVERYONE)
     return {"job": job, "source": name, "added": added, "warnings": warnings}
 
 
@@ -2076,7 +2146,7 @@ def get_aliases(request: Request, _: Read = None) -> list[dict[str, str]]:
 def delete_alias(
     request: Request,
     alias: str,
-    token: Annotated[Token, Depends(require_scope("profiles:write"))],
+    token: Annotated[Token, Depends(require_scope("admin"))],
     modality: Modality = "llm",
 ) -> Any:
     if not store_of(request).delete_alias(alias, modality):
@@ -2088,8 +2158,13 @@ def delete_alias(
 def put_alias(
     request: Request,
     body: Annotated[dict[str, str], Body()],
-    token: Annotated[Token, Depends(require_scope("profiles:write"))],
+    token: Annotated[Token, Depends(require_scope("admin"))],
 ) -> Any:
+    """Say which catalogue model a router id is.
+
+    Needs `admin` (review M6): an alias is shared by every person on the box,
+    so changing one moves everybody's rankings, not only the caller's.
+    """
     store = store_of(request)
     alias, model_id = body.get("alias"), body.get("model_id")
     modality = body.get("modality", "llm")
@@ -2128,13 +2203,14 @@ def get_unscored(request: Request, _: Read = None) -> list[dict[str, Any]]:
 def link_unscored(
     request: Request,
     body: Annotated[dict[str, Any], Body()],
-    token: Annotated[Token, Depends(require_scope("profiles:write"))],
+    token: Annotated[Token, Depends(require_scope("admin"))],
 ) -> Any:
     """Give a router id that matched nothing a catalogue entry, so it can be pinned.
 
     Body: `{"local_id": "oc-go/omen-alpha", "modality": "llm", "name": "Omen Alpha"}`.
     Returns the catalogue id (`hand/<local_id>`, or the id it already had).
     It carries no scores until someone gives some with `PUT /v1/hand-scores`.
+    Needs `admin`, like an alias: the catalogue entry is everyone's.
     """
     from sieve.profiles import hand
 
@@ -2257,9 +2333,11 @@ def put_hand_scores(
 
 
 @router.get("/events")
-async def get_events(_: Read = None) -> StreamingResponse:
+async def get_events(request: Request, _: Read = None) -> StreamingResponse:
+    """Server-sent events. A reader gets the events about their own seats and
+    connectors and the box-wide ones (a source pull), never another person's."""
     return StreamingResponse(
-        events.stream(),
+        events.stream(owner_id=owner_of(request)),
         media_type="text/event-stream",
         headers={"cache-control": "no-cache", "x-accel-buffering": "no"},
     )

@@ -462,7 +462,7 @@
     <input
       type="password"
       bind:value={session.token}
-      placeholder="a token with apply and profiles:write"
+      placeholder="a token with admin"
       autocomplete="off"
     />
   </label>

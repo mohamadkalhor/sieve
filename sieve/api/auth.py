@@ -61,17 +61,21 @@ GATE_APP = "sieve"
 #: never read.
 
 #: A gate role, as the scopes this API already understands. Owner and member
-#: may write and apply; a viewer may write their own rows (they own private
-#: copies of every profile, same as a member) but never ship a chain to a
-#: live gateway. Nothing here grants `telemetry`: that is for machines
-#: reporting outcomes, and a machine carries a token.
+#: may write their own seats and apply; a viewer only reads (review M6).
 #:
 #: `admin` is the owner's alone. Managing a connector means telling this box
 #: which host it will send a token it holds to, and where that token is read
 #: from; a role that may not spend the owner's credentials may not point them
-#: somewhere new either. A `member` keeps `apply` -- shipping a chain to a
-#: router somebody already configured is a different act from configuring it
-#: -- and a `viewer` keeps `profiles:write`, both confined to their own rows.
+#: somewhere new either. The same scope guards what every person on the box
+#: shares: an alias (which catalogue model a router id is) and a catalogue
+#: entry made by linking an unscored id. Changing either moves everybody's
+#: rankings, so a member may not. A `member` keeps `apply` -- shipping a chain
+#: to a router somebody already configured is a different act from
+#: configuring it -- confined to their own rows.
+#:
+#: Nothing here grants `telemetry`: that is for machines reporting outcomes,
+#: a machine carries a token, and only the owner may mint one that carries it
+#: (`/v1/tokens`), because telemetry moves every seat's health.
 #:
 #: This table is a *role* table. A `SIEVE_TOKENS` record and a token minted
 #: through `/v1/tokens` carry the scopes they were given and are untouched by
@@ -80,7 +84,7 @@ GATE_APP = "sieve"
 ROLE_SCOPES: dict[str, frozenset[str]] = {
     "owner": frozenset({"read", "profiles:write", "apply", "admin", "keys"}),
     "member": frozenset({"read", "profiles:write", "apply", "keys"}),
-    "viewer": frozenset({"read", "profiles:write"}),
+    "viewer": frozenset({"read"}),
 }
 
 #: gate is one hop away on loopback, but a page can make a dozen calls and

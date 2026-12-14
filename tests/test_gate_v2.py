@@ -220,15 +220,15 @@ def test_a_bad_json_reply_from_gate_is_no_session(
     [
         ("owner", {"read", "profiles:write", "apply", "admin"}),
         ("member", {"read", "profiles:write", "apply"}),
-        ("viewer", {"read", "profiles:write"}),
+        ("viewer", {"read"}),
     ],
 )
 def test_role_mapping_and_viewer_gets_a_private_seed(
     box: Config, monkeypatch: pytest.MonkeyPatch, role: str, expected: set[str]
 ) -> None:
     """The gate role becomes exactly these scopes, and a first-time sign-in
-    of any non-owner role -- viewer included, since gate v2 -- gets private
-    copies of the seed profiles to write to (CONTRACTS section 10)."""
+    of any non-owner role gets private copies of the seed profiles (CONTRACTS
+    section 10). A viewer only reads them since review M6."""
     email = f"{role}@example.test"
     fake = stub_gate(user_id=42, email=email, role=role, status="active", app="sieve")
     monkeypatch.setattr(httpx, "get", fake)
@@ -247,8 +247,8 @@ def test_role_mapping_and_viewer_gets_a_private_seed(
         else:
             assert applied.status_code == 403
 
-        # profiles:write reaches her own settings either way for member/owner
-        # and, new in v2, for viewer too.
+        # profiles:write reaches their own settings for member and owner; a
+        # viewer only reads.
         settings = client.put("/v1/profiles/judge/settings", json={"ship": 3})
         if "profiles:write" in expected:
             assert settings.status_code == 200

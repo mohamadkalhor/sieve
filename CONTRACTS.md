@@ -372,8 +372,8 @@ read needs a live gate session or a bearer.
 | GET /v1/sources · POST /v1/sources/{name}/pull?force=true | – / apply | status; synchronous pull returns {job,source,added,warnings}; 404 unknown source; 409 `source_disabled` before any pull unless `force=true` |
 | GET /v1/inventory?unmatched=true&include_stale=true | – | Reachable[] — the last pull per connector; `include_stale` adds retired rows |
 | GET /v1/aliases | – | {alias,model_id,modality,origin}[]; origin is user or source |
-| PUT /v1/aliases | profiles:write | {alias,model_id,actor}; body {alias,model_id,modality}, modality defaults to llm. 400 `unknown_model` when id is absent in that modality: {"error":{"code":"unknown_model","message":"no model 'missing/id' for modality 'llm'"}} |
-| DELETE /v1/aliases/{alias}?modality=llm | profiles:write | {deleted,modality,actor}; URL-encode alias (slashes supported); 404 unknown alias/modality; undoes its inventory attachment. Source-origin aliases can be deleted too, but the next source pull may recreate them |
+| PUT /v1/aliases | admin | {alias,model_id,actor}; body {alias,model_id,modality}, modality defaults to llm. 400 `unknown_model` when id is absent in that modality: {"error":{"code":"unknown_model","message":"no model 'missing/id' for modality 'llm'"}} |
+| DELETE /v1/aliases/{alias}?modality=llm | admin | {deleted,modality,actor}; URL-encode alias (slashes supported); 404 unknown alias/modality; undoes its inventory attachment. Source-origin aliases can be deleted too, but the next source pull may recreate them |
 | DELETE /v1/cost-multipliers/{prefix} | profiles:write | {deleted,actor}; URL-encode prefix (slashes supported); 404 when unknown for caller. Removes stored default, not per-profile overrides; reachable prefixes may be recreated at 1.0 when multipliers are next read/synchronised |
 | GET /v1/guide | – | text/markdown: OPERATING.md, rendered on /guide |
 | GET /v1/connectors · GET /v1/connectors/{id} | – | Connector[] + token_present; never a token |
@@ -381,7 +381,7 @@ read needs a live gate session or a bearer.
 | POST /v1/connectors/{id}/test | admin | ConnectorTest — 200 with `ok:false` when the router is down |
 | POST /v1/connectors/{id}/pull | admin | {connector, found, matched, unmatched} — refresh its inventory now |
 | GET /v1/connectors/{id}/models | – | what it was last seen serving, from the store |
-| GET /v1/events | – | SSE: `pull`, `ranking`, `decision`, `apply`, `connector` |
+| GET /v1/events | – | SSE: `pull`, `ranking`, `decision`, `apply`, `connector`. A reader gets the events about their own seats and connectors and every source pull, never another person's |
 | GET /v1/schedules · PUT /v1/schedules/{step} | – · profiles:write | cadence per step (+ `full`) with `next_fire` |
 | POST /v1/runs/{step} | profiles:write | 202 {id}; 409 `run_in_flight` with `running` when one is already going |
 | GET /v1/runs?limit=&step= · GET /v1/runs/{id} | – | Run[] · one run |
@@ -470,7 +470,7 @@ tell them apart.
    |---|---|
    | `owner` | `read`, `profiles:write`, `apply`, `admin` |
    | `member` | `read`, `profiles:write`, `apply` |
-   | `viewer` | `read`, `profiles:write` |
+   | `viewer` | `read` |
 
    `admin` (A01) is the owner's alone and covers exactly one thing: the
    connectors. A connector says which host a token this box holds is sent to,
@@ -483,18 +483,13 @@ tell them apart.
    token minted through `/v1/tokens` carry the scopes they were given, so an
    ops token that managed connectors before needs `admin` added to it.
 
-   A viewer could only read before this; gate v2's viewer may now write
-   their **own** rows — `sieve.owners`' existing ownership model already
-   confines every `profiles:write` write to the caller's `owner_id` (a
-   profile, an axis, a cost multiplier, a script token), so a viewer gets
-   the same private seed copies of the shipped profiles a member gets, and
-   can tune and rename her own copies same as anyone else. She can never
-   `apply` — ship a chain to a live gateway — nor manage a connector, which is
-   the owner's `admin` alone. (`data/aliases.yaml`, the shared
-   catalogue of ids, is the one thing `profiles:write` still reaches that is
-   not owner-scoped; that was already true of `member` before this change
-   and is not new here — see the risk noted in the app-side handoff.)
-   `telemetry` is deliberately not in that table: reporting an outcome is a
+   A viewer only reads. Aliases (`PUT`/`DELETE /v1/aliases`) and the
+   catalogue entry `POST /v1/unscored/link` makes are shared by every person
+   on the box, so changing one moves everybody's rankings: both need `admin`,
+   the owner's alone. Every other `profiles:write` write is confined to the
+   caller's `owner_id` (a profile, an axis, a cost multiplier).
+   `telemetry` is deliberately not in that table, and only a person holding
+   `admin` may mint a token that carries it: reporting an outcome is a
    machine's job, and a machine carries a token.
 
 Configured by one line in `/etc/default/sieve`: `SIEVE_GATE_URL`

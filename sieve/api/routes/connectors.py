@@ -311,7 +311,11 @@ def create_connector(
         **body.model_dump(),
     )
     store.add_connector(connector)
-    events.publish("connector", {"connector": connector.name, "change": "created"})
+    events.publish(
+        "connector",
+        {"connector": connector.name, "change": "created"},
+        owner_id=connector.owner_id,
+    )
     return row(connector, secrets)
 
 
@@ -340,7 +344,9 @@ def update_connector(
     if clash is not None and clash.id != connector.id:
         return error(409, "conflict", f"a connector named {merged.name!r} already exists")
     store.put_connector(merged)
-    events.publish("connector", {"connector": merged.name, "change": "updated"})
+    events.publish(
+        "connector", {"connector": merged.name, "change": "updated"}, owner_id=merged.owner_id
+    )
     return row(merged, secrets)
 
 
@@ -355,7 +361,11 @@ def delete_connector(
     if connector is None:
         return error(404, "not_found", f"no connector {connector_id!r}")
     store.delete_connector(connector_id)
-    events.publish("connector", {"connector": connector.name, "change": "deleted"})
+    events.publish(
+        "connector",
+        {"connector": connector.name, "change": "deleted"},
+        owner_id=connector.owner_id,
+    )
     return {"deleted": connector_id, "name": connector.name}
 
 
@@ -422,7 +432,11 @@ def pull_connector(
         )
     except ConnectorError as exc:
         return error(502, "connector_unreachable", str(exc))
-    events.publish("pull", {"connector": connector.name, "found": count.found})
+    events.publish(
+        "pull",
+        {"connector": connector.name, "found": count.found},
+        owner_id=connector.owner_id,
+    )
     return {
         "connector": connector.name,
         "found": count.found,

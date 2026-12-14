@@ -18,7 +18,7 @@ from sieve.contracts import ModelRef, PullResult, Reachable, SourceConfig
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     monkeypatch.setenv(
-        "SIEVE_TOKENS", "editor:profiles:write,apply:fixture-write;reader:read:fixture-read"
+        "SIEVE_TOKENS", "editor:profiles:write,apply,admin:fixture-write;reader:read:fixture-read"
     )
     cfg = Config(
         root=tmp_path,
