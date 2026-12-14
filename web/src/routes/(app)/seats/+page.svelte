@@ -58,6 +58,8 @@
   });
 </script>
 
+<svelte:head><title>Seats · Sieve</title></svelte:head>
+
 <div class="screen">
   <header class="head">
     <h1>Seats</h1>

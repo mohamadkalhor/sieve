@@ -144,6 +144,8 @@
   onDestroy(() => session.close());
 </script>
 
+<svelte:head><title>{here} · Sieve</title></svelte:head>
+
 <div class="work">
   <aside class="list" data-slot="seats" inert={overlay || undefined}>
     <SeatsPane />

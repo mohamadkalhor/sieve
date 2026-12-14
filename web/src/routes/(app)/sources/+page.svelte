@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { session } from '$lib/session.svelte';
   /** Sources: what has been pulled, and the ids nothing could be matched to. */
   import { api, type AliasRow, type ApiError, type ModelRow, type SourceRow } from '$lib/api/client';
   import type { Reachable } from '$lib/types';
@@ -87,10 +88,14 @@
 <h1>Sources</h1>
 <p class="lede">Where the numbers come from, and what could not be matched to a model.</p>
 
+{#if !session.signedIn}
+
 <label class="token">
   <span>Token (apply to pull; profiles:write for aliases)</span>
   <input type="password" bind:value={token} placeholder="a token with apply" autocomplete="off" />
 </label>
+
+{/if}
 {#if notice}<p class="notice">{notice}</p>{/if}
 {#if error}<p class="error">{error.message}</p>{/if}
 

@@ -113,3 +113,20 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* A finger needs a 44px target (WCAG 2.5.5). The screens were drawn for a
+   mouse, and most of their controls are 32 to 40px tall; on a touch screen they
+   grow to 44. `:where` keeps this at no specificity, so a control that sets its
+   own size wins, and the weight bar's segments and dividers, which are sized
+   by the bar's arithmetic, are left alone. */
+@media (pointer: coarse) {
+  :where(main.stage)
+    :where(
+      button:not(.seg, .divider),
+      select,
+      textarea,
+      input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden'])
+    ) {
+    min-height: 44px;
+  }
+}
