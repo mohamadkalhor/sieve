@@ -334,6 +334,14 @@
     cursor: pointer;
   }
 
+  /* The key is a phone's way into an axis the bar cannot name, so on a phone
+     (and on any touch screen) each entry is a full tap target. */
+  @media (pointer: coarse), (max-width: 899px) {
+    .key button {
+      min-height: 44px;
+    }
+  }
+
   .key .swatch {
     width: 10px;
     height: 10px;
@@ -420,10 +428,6 @@
     .divider {
       width: 44px;
       margin-left: -22px;
-    }
-
-    .key button {
-      min-height: 44px;
     }
 
     .add {
