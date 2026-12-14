@@ -396,6 +396,42 @@ def reap(store: Store) -> int:
     return int(cursor.rowcount or 0)
 
 
+DEFAULT_RUN_LIMIT_MINUTES = 30.0
+
+
+def run_limit() -> timedelta:
+    """How long a run may go before the scheduler calls it hung.
+
+    A full run takes about six minutes. One that hangs on a source that never
+    answers used to hold the one run slot until the service restarted, and
+    every scheduled run after it was skipped as "something is running".
+    """
+    raw = os.environ.get("SIEVE_RUN_LIMIT_MINUTES", "")
+    try:
+        minutes = float(raw) if raw else DEFAULT_RUN_LIMIT_MINUTES
+    except ValueError:
+        minutes = DEFAULT_RUN_LIMIT_MINUTES
+    return timedelta(minutes=max(minutes, 1.0))
+
+
+def expire_overdue(store: Store, at: datetime | None = None) -> int:
+    """Close out runs that have gone past the limit, so the slot frees up.
+
+    The thread itself cannot be stopped from here; it is left to finish or
+    hang, and whatever it reports later does not overwrite this verdict.
+    """
+    moment = at or now()
+    limit = run_limit()
+    cutoff = _iso(moment - limit)
+    minutes = int(limit.total_seconds() // 60)
+    with store.tx() as db:
+        cursor = db.execute(
+            "UPDATE runs SET finished=?, ok=0, error=? WHERE finished IS NULL AND started < ?",
+            (_iso(moment), f"timed out: still going after {minutes} minutes", cutoff),
+        )
+    return int(cursor.rowcount or 0)
+
+
 class RunBusyError(RuntimeError):
     """A run was asked for while another is in flight."""
 
@@ -643,7 +679,8 @@ class Runner:
     def _finish(self, run: Run, outcome: Outcome) -> None:
         with self.store.tx() as db:
             db.execute(
-                "UPDATE runs SET finished=?, ok=?, summary=?, error=? WHERE id=?",
+                "UPDATE runs SET finished=?, ok=?, summary=?, error=?"
+                " WHERE id=? AND finished IS NULL",
                 (_iso(now()), 1 if outcome.ok else 0, outcome.summary, outcome.error, run.id),
             )
 
@@ -765,6 +802,7 @@ class Scheduler(threading.Thread):
         """Fire every step whose moment has passed since it last fired."""
         moment = at or now()
         fired: list[str] = []
+        expire_overdue(self.runner.store, moment)
         for schedule in schedules(self.runner.store, ensure=True):
             if schedule.mode == "off":
                 continue

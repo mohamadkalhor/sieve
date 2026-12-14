@@ -87,7 +87,7 @@ def test_the_modes_of_one_family_score_differently_at_one_price(pull: object) ->
     is silently claiming a non-reasoning call is worth 51.3.
     """
     body = json.loads(
-        (FIXTURES / "artificialanalysis_ai_api_v2_data_llms_models.json").read_text(
+        (FIXTURES / "artificialanalysis_ai_api_v2_language_models_free.json").read_text(
             encoding="utf-8"
         )
     )

@@ -83,6 +83,10 @@ class StatusResponse(_Open):
     reachable: int
     unscored: int
     telemetry_at: str | None = None
+    #: Each enabled source: when it last pulled cleanly, and whether it is stale.
+    sources: list[dict[str, Any]] = []
+    #: Plain sentences for what needs a look -- a stale source, failing runs.
+    alerts: list[str] = []
     user: StatusUser | None = None
 
 

@@ -23,6 +23,9 @@ out = "out"
 enabled = true
 key_env = "ARTIFICIAL_ANALYSIS_API_KEY"
 modalities = ["llm"]
+# The free list (any key, 100 requests a day) gives the headline indexes,
+# prices and speed. A paid key reads the per-benchmark scores too:
+# tier = "pro"
 
 [sources.aa_media]
 enabled = true
