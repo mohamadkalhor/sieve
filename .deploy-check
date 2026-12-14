@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Run before a deploy restarts sieve; a non-zero exit stops the deploy.
 #
-# It checks the checkout it lives in, never the running service: the tests and
-# a smoke start use a scratch environment and a scratch store, so nothing here
-# reads or writes the live data folder, and every source plays its recorded
-# fixture (SIEVE_FIXTURES=1) instead of reaching the network.
+# It checks the commit at HEAD of the checkout it lives in, from a clean copy,
+# never the running service: files a server keeps beside the code (extra
+# profiles, sieve.toml, data/) are left out, the tests and a smoke start use a
+# scratch environment and a scratch store, so nothing here reads or writes the
+# live data folder, and every source plays its recorded fixture
+# (SIEVE_FIXTURES=1) instead of reaching the network.
 #
 #   ./.deploy-check            tests, an import, and a /healthz smoke
 #   SIEVE_CHECK_PORT=8199 ./.deploy-check   pick the smoke's port
 set -euo pipefail
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$repo"
+checkout="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/sieve-deploy-check.XXXXXX")"
 server_pid=""
@@ -20,6 +21,21 @@ cleanup() {
   rm -rf -- "$scratch"
 }
 trap cleanup EXIT
+
+# uv installs itself to ~/.local/bin, which a non-login shell (ssh with a
+# command, a unit) often leaves off PATH.
+if ! command -v uv >/dev/null 2>&1 && [[ -x "$HOME/.local/bin/uv" ]]; then
+  PATH="$HOME/.local/bin:$PATH"
+fi
+
+# Check exactly what git holds at HEAD, not the working folder: a server
+# checkout carries its own profiles, config and data, which the tests would
+# otherwise read as if they were part of the code.
+repo="$scratch/src"
+mkdir -p "$repo"
+git -C "$checkout" archive --format=tar HEAD | tar -x -C "$repo"
+echo "deploy-check: checking $(git -C "$checkout" rev-parse --short HEAD) from a clean copy"
+cd "$repo"
 
 # A scratch virtualenv, so a failed check leaves the service's own untouched.
 export UV_PROJECT_ENVIRONMENT="${SIEVE_CHECK_VENV:-$scratch/venv}"
