@@ -67,7 +67,7 @@ class Holder:
         self.pid = 0
         self._child: subprocess.Popen[str] | None = None
 
-    def __enter__(self) -> "Holder":
+    def __enter__(self) -> Holder:
         self._child = subprocess.Popen(
             [sys.executable, "-c", HOLDER, str(self.path), str(self.seconds)],
             stdout=subprocess.PIPE,
@@ -81,10 +81,9 @@ class Holder:
         self.pid = int(self.path.read_text().split()[0])
         return self
 
-    def __exit__(self, *exc: Any) -> bool:
+    def __exit__(self, *exc: Any) -> None:
         if self._child is not None:
             self._child.wait(timeout=30)
-        return False
 
 
 @pytest.fixture
@@ -123,9 +122,8 @@ def test_a_writer_that_cannot_wait_is_refused_and_told_who_holds_it(tmp_path: Pa
     store = tmp_path / "sieve.db"
     holder = Holder(lock_path(store), seconds=10.0)
     with holder:
-        with pytest.raises(StoreBusy) as caught:
-            with store_lock(store, wait=0):
-                raise AssertionError("took a lock another process holds")
+        with pytest.raises(StoreBusy) as caught, store_lock(store, wait=0):
+            raise AssertionError("took a lock another process holds")
         said = str(caught.value)
         assert LOCK_NAME in said
         assert str(holder.pid) in said, said
@@ -136,10 +134,8 @@ def test_the_env_var_is_how_long_a_writer_waits(tmp_path: Path, monkeypatch: Any
     """`SIEVE_STORE_LOCK_WAIT` is the knob, and a typo in it is not a failure."""
     store = tmp_path / "sieve.db"
     monkeypatch.setenv("SIEVE_STORE_LOCK_WAIT", "0")
-    with Holder(lock_path(store)):
-        with pytest.raises(StoreBusy):
-            with store_lock(store):
-                raise AssertionError("waited for a lock it was told not to wait for")
+    with Holder(lock_path(store)), pytest.raises(StoreBusy), store_lock(store):
+        raise AssertionError("waited for a lock it was told not to wait for")
     monkeypatch.setenv("SIEVE_STORE_LOCK_WAIT", "later")
     assert wait_seconds() == DEFAULT_WAIT
     monkeypatch.setenv("SIEVE_STORE_LOCK_WAIT", "-5")
@@ -151,9 +147,8 @@ def test_the_env_var_is_how_long_a_writer_waits(tmp_path: Path, monkeypatch: Any
 def test_one_process_may_take_it_twice(tmp_path: Path) -> None:
     """`sieve run` pulls inside its own hold; that must nest, not deadlock."""
     store = tmp_path / "sieve.db"
-    with store_lock(store, wait=0):
-        with store_lock(store, wait=0) as inner:
-            assert inner.held is True
+    with store_lock(store, wait=0), store_lock(store, wait=0) as inner:
+        assert inner.held is True
     # the inner release did not let go, the outer one did: another process gets it
     with Holder(lock_path(store), seconds=0.2):
         pass

@@ -46,8 +46,8 @@ from sieve.connectors.base import ConnectorError
 from sieve.connectors.openai_compat import OpenAICompatConnector
 from sieve.contracts import Connector
 from sieve.pinned import (
-    AllowedHosts,
     AddressRefused,
+    AllowedHosts,
     HostNotAllowed,
     PinnedTransport,
     host_port,
@@ -75,7 +75,7 @@ class Catalogue(BaseHTTPRequestHandler):
 
     seen: ClassVar[list[tuple[str, str]]] = []
 
-    def do_GET(self) -> None:  # noqa: N802 -- http.server's spelling
+    def do_GET(self) -> None:
         Catalogue.seen.append((self.headers.get("host", ""), self.path))
         body = json.dumps({"object": "list", "data": [{"id": "openai/gpt-5", "object": "model"}]})
         raw = body.encode()
@@ -210,9 +210,9 @@ def test_a_default_port_is_a_port() -> None:
     # the short way still matches the long way.
     assert host_port("https://box/v1") == "box:443"
     assert host_port("http://box:80/v1") == "box:80"
-    assert AllowedHosts({"openai_compat": ["box:443"]}).problem(
-        "openai_compat", "https://box"
-    ) is None
+    assert (
+        AllowedHosts({"openai_compat": ["box:443"]}).problem("openai_compat", "https://box") is None
+    )
 
     with pytest.raises(HostNotAllowed):
         host_port("box:20128")
@@ -343,7 +343,7 @@ def test_an_adapter_built_without_a_list_dials_nothing_private() -> None:
     outcome = adapter.test()
     assert outcome.ok is False
     assert "not in [connectors.hosts]" in (outcome.error or "")
-    with pytest.raises(ConnectorError, match="connectors.hosts"):
+    with pytest.raises(ConnectorError, match=r"connectors\.hosts"):
         adapter.client(UNLISTED)
 
     # The table is not a list of everything callable: a public address is
@@ -389,7 +389,7 @@ def test_one_private_answer_among_public_ones_is_enough_to_refuse(
         ]
 
     monkeypatch.setattr(socket, "getaddrinfo", two_answers)
-    with pytest.raises(AddressRefused, match="127.0.0.1"):
+    with pytest.raises(AddressRefused, match=r"127\.0\.0\.1"):
         pinned_client("http://gateway.internal:80", [])
 
     # ...and the same name, named in the config, is the case the rule is for:
@@ -530,7 +530,9 @@ def test_a_real_handshake_verifies_the_name_not_the_address(tmp_path: Path) -> N
     context = ssl.create_default_context(cafile=str(cert))
     try:
         pinned = httpx.Client(
-            transport=PinnedTransport(address="127.0.0.1", hostname="localhost", port=port, verify=context),
+            transport=PinnedTransport(
+                address="127.0.0.1", hostname="localhost", port=port, verify=context
+            ),
             timeout=5.0,
         )
         with pinned:

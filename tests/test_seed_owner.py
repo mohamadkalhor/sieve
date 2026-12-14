@@ -14,7 +14,7 @@ from sieve.store import Store
 from tests.test_multiuser import OWNER_EMAIL, box  # noqa: F401  (the fixture)
 
 
-def test_an_ownerless_seed_on_an_owned_box_adds_nothing(box: Config) -> None:  # noqa: F811
+def test_an_ownerless_seed_on_an_owned_box_adds_nothing(box: Config) -> None:
     store = Store(box.db_path)
     boss = owners.sign_in(store, OWNER_EMAIL, "owner", box.profiles_dir)
     control.seed(store, box.profiles_dir, boss.id)
@@ -30,7 +30,7 @@ def test_an_ownerless_seed_on_an_owned_box_adds_nothing(box: Config) -> None:  #
     assert len(names) == len(set(names))
 
 
-def test_a_box_nobody_owns_still_seeds_unowned(box: Config) -> None:  # noqa: F811
+def test_a_box_nobody_owns_still_seeds_unowned(box: Config) -> None:
     store = Store(box.db_path)
     control.seed(store, box.profiles_dir)
     rows = store.db.execute("SELECT COUNT(*), COUNT(owner_id) FROM profiles").fetchone()

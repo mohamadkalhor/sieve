@@ -29,7 +29,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from fastapi import Header, HTTPException, Request
@@ -338,9 +338,11 @@ def require(scope: str):  # type: ignore[no-untyped-def]
     refusal is the kit's envelope. Off -- the default -- nothing below changes.
     """
 
-    def dependency(request: Request, authorization: str | None = Header(default=None, include_in_schema=False)) -> Token:
+    def dependency(
+        request: Request, authorization: str | None = Header(default=None, include_in_schema=False)
+    ) -> Token:
         if aio.agent_v1():
-            return aio.require_scope(request, scope)
+            return cast(Token, aio.require_scope(request, scope))
         secret = bearer(authorization)
         if not secret:
             # No token: this is a browser, so ask gate who it is.
@@ -363,7 +365,7 @@ def require(scope: str):  # type: ignore[no-untyped-def]
 
     # The kit's parity check (`agentkit.mcp.check_parity`) reads the scope a route
     # demands off this mark, in the kit's words. Inert with `AGENT_V1` off.
-    setattr(dependency, "__aio_scope__", aio.KIT_SCOPES.get(scope, scope))
+    setattr(dependency, "__aio_scope__", aio.KIT_SCOPES.get(scope, scope))  # noqa: B010  (mypy refuses a new attribute on a function)
     return dependency
 
 
@@ -380,7 +382,7 @@ def require_read():  # type: ignore[no-untyped-def]
         request: Request, authorization: str | None = Header(default=None, include_in_schema=False)
     ) -> Token | None:
         if aio.agent_v1():
-            return aio.read_identity(request)
+            return cast(Token | None, aio.read_identity(request))
         cfg = getattr(request.app.state, "config", None)
         secret = bearer(authorization)
         if cfg is None or not cfg.server.read_token:
@@ -412,7 +414,7 @@ def require_read():  # type: ignore[no-untyped-def]
         return token
 
     # Read: what a route with no scope of its own is marked as (see `require`).
-    setattr(dependency, "__aio_scope__", "read")
+    setattr(dependency, "__aio_scope__", "read")  # noqa: B010  (mypy refuses a new attribute on a function)
     return dependency
 
 

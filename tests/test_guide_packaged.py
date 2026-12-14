@@ -52,7 +52,9 @@ def test_healthz_matches_contracts(client: TestClient) -> None:
     body = client.get("/healthz").json()
     assert set(body) == {"status", "version"}
     assert body["status"] == "ok"
-    rows = [line for line in CONTRACTS.read_text().splitlines() if line.startswith("| GET /healthz |")]
+    rows = [
+        line for line in CONTRACTS.read_text().splitlines() if line.startswith("| GET /healthz |")
+    ]
     assert len(rows) == 1
     assert '"status": "ok"' in rows[0]
 
@@ -70,7 +72,9 @@ def test_mcp_doc_lists_every_tool(monkeypatch: pytest.MonkeyPatch) -> None:
         assert f"`{name}`" in doc, f"docs/mcp.md does not list {name}"
 
 
-def test_every_route_the_guide_names_exists(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+def test_every_route_the_guide_names_exists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
     """The guide is the only context an arriving agent has: every route it
     names has to be a route the box answers. `AGENT_V1=1`, because that is the
     surface the section documents."""

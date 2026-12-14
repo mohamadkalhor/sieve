@@ -222,9 +222,7 @@ def _refresh_inventories(
     failures = 0
     for connector in wanted_connectors:
         try:
-            count = refresh(
-                store, connector, registry, cfg.secret_registry, cfg.allowed_hosts
-            )
+            count = refresh(store, connector, registry, cfg.secret_registry, cfg.allowed_hosts)
         except ConnectorError as exc:  # a gateway being down is not a crash
             _out(f"{connector.name}: {exc}")
             failures += 1
@@ -554,8 +552,7 @@ def cmd_score(args: argparse.Namespace) -> int:
         # an effort is an llm seat's; a media profile is scored as it is
         effort = None if args.effort == "any" else args.effort
         profiles = [
-            p.model_copy(update={"effort": effort}) if p.modality == "llm" else p
-            for p in profiles
+            p.model_copy(update={"effort": effort}) if p.modality == "llm" else p for p in profiles
         ]
     result = run(cfg, profiles=profiles, dry_run=True)
     for ranking in result.rankings:

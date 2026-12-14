@@ -179,7 +179,7 @@ def secret_for(store: Store, user: owners.User) -> str:
 
 @pytest.fixture
 def three_seats(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
     monkeypatch: pytest.MonkeyPatch,
 ) -> dict[str, str]:
     """The fixture box with three seats, a router each, and one router twice.
@@ -263,7 +263,7 @@ def test_the_diff_counts_added_removed_and_moved_apart() -> None:
     assert changes(base, ["c", "b", "a", "d"]) == 2, "only the ends moved"
 
 
-def test_seats_answers_every_profile_in_one_request(workspace: Config) -> None:  # noqa: F811
+def test_seats_answers_every_profile_in_one_request(workspace: Config) -> None:
     """One row per profile, with nothing stored yet reading as nothing."""
     app = create_app(workspace)
     with TestClient(app) as client:
@@ -286,7 +286,7 @@ def test_seats_answers_every_profile_in_one_request(workspace: Config) -> None: 
 
 
 def test_seats_never_ranks_and_answers_inside_the_budget(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The pane is on every page, so it reads and never builds a ranking.
@@ -325,7 +325,7 @@ def test_seats_never_ranks_and_answers_inside_the_budget(
     assert coder["lineup"], "a stored ranking is a lineup the pane can read"
 
 
-def test_seats_reports_the_stored_chain_against_the_saved_settings(workspace: Config) -> None:  # noqa: F811
+def test_seats_reports_the_stored_chain_against_the_saved_settings(workspace: Config) -> None:
     """What was applied, what would ship now, and whether those are one list."""
     app = create_app(workspace)
     with TestClient(app) as client:
@@ -388,7 +388,7 @@ def test_seats_reports_the_stored_chain_against_the_saved_settings(workspace: Co
 
 
 def test_seats_read_the_callers_own_chain_and_settings(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
     three_seats: dict[str, str],
 ) -> None:
     """Two people on one box do not read each other's lineups.
@@ -421,7 +421,7 @@ def test_seats_read_the_callers_own_chain_and_settings(
         assert len(client.get("/v1/seats").json()) == len(his)
 
 
-def test_seats_says_nothing_when_hand_scores_outdate_the_ranking(workspace: Config) -> None:  # noqa: F811
+def test_seats_says_nothing_when_hand_scores_outdate_the_ranking(workspace: Config) -> None:
     """A stale ranking is not a wrong answer, it is no answer.
 
     `select` would seat a hand-scored model where the cached axis values say it
@@ -451,7 +451,7 @@ def test_seats_says_nothing_when_hand_scores_outdate_the_ranking(workspace: Conf
 # --------------------------------------------------------------------------- #
 
 
-def test_the_preview_row_carries_every_axis_the_proposed_weights_name(workspace: Config) -> None:  # noqa: F811
+def test_the_preview_row_carries_every_axis_the_proposed_weights_name(workspace: Config) -> None:
     """One bar per weight, in the weights' order, and the two sums that hold."""
     app = create_app(workspace)
     with TestClient(app) as client:
@@ -504,7 +504,7 @@ def test_the_preview_row_carries_every_axis_the_proposed_weights_name(workspace:
             assert abs(row["cost_per_task"] - rank.cost_per_task) < 1e-12
 
 
-def test_a_three_hundred_model_pool_stays_under_the_size_cap(workspace: Config) -> None:  # noqa: F811
+def test_a_three_hundred_model_pool_stays_under_the_size_cap(workspace: Config) -> None:
     """The pool is the whole reachable catalogue, on every slider move.
 
     The fixture store reaches a handful of models, so this takes the widest row
@@ -559,7 +559,7 @@ def test_a_pool_row_carries_no_more_than_the_list_needs() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def test_the_model_card_agrees_with_the_row_that_opened_it(workspace: Config) -> None:  # noqa: F811
+def test_the_model_card_agrees_with_the_row_that_opened_it(workspace: Config) -> None:
     """Same answer as the list, its witnesses, its price, and 404 for a stranger."""
     app = create_app(workspace)
     with TestClient(app) as client:
@@ -598,7 +598,7 @@ def test_the_model_card_agrees_with_the_row_that_opened_it(workspace: Config) ->
         assert missing.json()["error"]["code"] == "not_found"
 
 
-def test_the_model_card_says_who_said_so(workspace: Config) -> None:  # noqa: F811
+def test_the_model_card_says_who_said_so(workspace: Config) -> None:
     """No evidence, inventory-only evidence, and a source that says no."""
     app = create_app(workspace)
     with TestClient(app) as client:
@@ -662,7 +662,7 @@ def test_the_model_card_says_who_said_so(workspace: Config) -> None:  # noqa: F8
 
 
 def test_the_model_card_scopes_inventory_labels_to_the_caller(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
     three_seats: dict[str, str],
 ) -> None:
     """A router's inventory label says what somebody runs, so it is theirs."""
@@ -701,7 +701,7 @@ def test_the_model_card_scopes_inventory_labels_to_the_caller(
 # --------------------------------------------------------------------------- #
 
 
-def test_the_status_numbers_match_the_lists_they_count(workspace: Config) -> None:  # noqa: F811
+def test_the_status_numbers_match_the_lists_they_count(workspace: Config) -> None:
     """A count that drifted from the list it counts is worse than no count."""
     app = create_app(workspace)
     with TestClient(app) as client:

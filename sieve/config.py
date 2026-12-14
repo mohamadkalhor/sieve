@@ -198,9 +198,7 @@ def load_config(path: str | Path | None = None, *, root: Path | None = None) -> 
     hosts: dict[str, list[str]] = {}
     for kind, entries in _section(_section(raw, "connectors"), "hosts").items():
         if not isinstance(entries, list):
-            raise ValueError(
-                f"[connectors.hosts] {kind} must be a list of host:port entries"
-            )
+            raise ValueError(f"[connectors.hosts] {kind} must be a list of host:port entries")
         try:
             hosts[kind] = [normalize_entry(entry) for entry in entries]
         except ValueError as exc:

@@ -250,6 +250,9 @@ test('discard puts the settings back', async ({ page }) => {
   await openInStep(page);
   await signIn(page);
   const bar = await weights(page);
+  // Record the lineup only once it has rendered: read too early it is empty,
+  // and the check below then waits for a list that never comes back empty.
+  await expect(shipRows(page).first()).toBeVisible();
   const rows = await shipRows(page).evaluateAll((els) =>
     els.map((el) => el.getAttribute('data-row'))
   );

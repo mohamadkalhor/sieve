@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +13,6 @@ from fastapi.testclient import TestClient
 from sieve.api import aio, auth
 from sieve.config import Config
 from sieve.store import Store
-
 from tests.test_aio import (  # noqa: F401  (fixtures)
     ADA,
     BOX,
@@ -24,8 +25,8 @@ from tests.test_aio import (  # noqa: F401  (fixtures)
     forget_gate,
     off,
     on,
-    secret_for,
     seats,
+    secret_for,
 )
 
 KEYS_TOKEN = "mk:read,keys:k3ys"
@@ -56,7 +57,9 @@ def test_f1_write_key_cannot_mint_beyond_its_own_scopes(on: TestClient, seats: S
 
 def test_f1_minting_needs_the_keys_scope_when_on(on: TestClient, seats: Store) -> None:
     s, _ = secret_for(seats, OWNER_EMAIL, {"profiles:write"})
-    r = on.post("/v1/tokens", json={"name": "x", "scopes": ["profiles:write"]}, headers=auth_header(s))
+    r = on.post(
+        "/v1/tokens", json={"name": "x", "scopes": ["profiles:write"]}, headers=auth_header(s)
+    )
     assert r.status_code == 403
     assert r.json()["error"]["code"] == "not_allowed"
     assert on.get("/v1/tokens", headers=auth_header(s)).status_code == 403
@@ -131,30 +134,38 @@ def test_f4_off_the_edge_answer_is_unchanged(off: TestClient) -> None:
 def test_f5_a_write_key_cannot_start_a_run(
     on: TestClient, seats: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sieve.runs as R
+    import sieve.runs as R  # noqa: N812
 
     called: list[str] = []
-    monkeypatch.setattr(
-        R.Runner,
-        "start",
-        lambda self, step, who, run_id=None: called.append(step)
-        or SimpleNamespace(json=lambda: {"id": "stub"}),
-    )
+
+    def start(self: Any, step: str, who: str, run_id: str | None = None) -> Any:
+        called.append(step)
+        return SimpleNamespace(json=lambda: {"id": "stub"})
+
+    monkeypatch.setattr(R.Runner, "start", start)
     s, _ = secret_for(seats, ADA, {"profiles:write"})
-    r = on.post("/v1/runs/ship_profiles", json={}, headers={**auth_header(s), "Idempotency-Key": "r1"})
+    r = on.post(
+        "/v1/runs/ship_profiles", json={}, headers={**auth_header(s), "Idempotency-Key": "r1"}
+    )
     assert r.status_code == 403, r.text
     assert called == []
-    r = on.put("/v1/schedules/full", json={"mode": "off"}, headers={**auth_header(s), "Idempotency-Key": "r2"})
+    r = on.put(
+        "/v1/schedules/full",
+        json={"mode": "off"},
+        headers={**auth_header(s), "Idempotency-Key": "r2"},
+    )
     assert r.status_code == 403, r.text
 
 
 def test_f5_an_apply_key_still_starts_a_run(
     on: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import sieve.runs as R
+    import sieve.runs as R  # noqa: N812
 
     monkeypatch.setattr(
-        R.Runner, "start", lambda self, step, who, run_id=None: SimpleNamespace(json=lambda: {"id": "stub"})
+        R.Runner,
+        "start",
+        lambda self, step, who, run_id=None: SimpleNamespace(json=lambda: {"id": "stub"}),
     )
     r = on.post("/v1/runs/ship_profiles", json={}, headers={**BOX, "Idempotency-Key": "r3"})
     assert r.status_code == 202, r.text
@@ -184,15 +195,21 @@ def test_f6_startup_marks_pending_rows_interrupted(on: TestClient, box: Config) 
 BUSY = "held by pid 4242 at /srv/sieve/data/store.lock"
 
 
-def _busy_lock(*a, **k):
-    from contextlib import contextmanager
+class _Busy:
+    """A `store_lock(cfg)` that is always held by somebody else."""
 
-    from sieve.storelock import StoreBusy
+    def __enter__(self) -> None:
+        from sieve.storelock import StoreBusy
 
-    @contextmanager
-    def lock(cfg, *a, **k):
         raise StoreBusy(BUSY)
-        yield
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _busy_lock() -> Callable[..., _Busy]:
+    def lock(cfg: Any, *a: Any, **k: Any) -> _Busy:
+        return _Busy()
 
     return lock
 
@@ -202,7 +219,7 @@ def test_f15_store_busy_route_does_not_leak_the_lock(
 ) -> None:
     from sieve.api.routes import v1
 
-    box.sources["fx"] = SimpleNamespace(enabled=True)
+    box.sources["fx"] = cast(Any, SimpleNamespace(enabled=True))
     monkeypatch.setattr(v1, "store_lock", _busy_lock())
     r = off.post("/v1/sources/fx/pull", json={}, headers=BOX)
     assert r.status_code == 503, r.text
@@ -224,7 +241,9 @@ def test_f15_store_busy_job_does_not_leak_the_lock(monkeypatch: pytest.MonkeyPat
 
 
 def test_f22_a_session_principal_id_is_never_empty(monkeypatch: pytest.MonkeyPatch) -> None:
-    token = auth.Token(name="gate:x@y", scopes=auth.ROLE_SCOPES["viewer"], sha256="k", owner_id=None)
+    token = auth.Token(
+        name="gate:x@y", scopes=auth.ROLE_SCOPES["viewer"], sha256="k", owner_id=None
+    )
     monkeypatch.setattr(auth, "gate_identity", lambda call: token)
     app = SimpleNamespace(state=SimpleNamespace())
     session = aio.session_lookup(app, "c=1")

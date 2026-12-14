@@ -123,8 +123,7 @@ def box(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, router: str) -> Config:
         # row is a different question from reaching it.
         connectors=ConnectorConfig(
             hosts={
-                kind: [host_port(router), "127.0.0.1:1"]
-                for kind in ("openai_compat", "ninerouter")
+                kind: [host_port(router), "127.0.0.1:1"] for kind in ("openai_compat", "ninerouter")
             }
         ),
     )

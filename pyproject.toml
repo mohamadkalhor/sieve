@@ -61,23 +61,31 @@ target-version = "py312"
 # Markdown is documentation, not source. ruff formats the python blocks
 # inside a .md file, which unaligns the trailing comments CONTRACTS.md
 # is readable because of.
-exclude = ["web", ".venv", "*.md"]
+# The vendored agentkit is a pinned copy of another project, checked by its
+# own receipt test (tests/test_vendored_agentkit.py), not linted here.
+exclude = ["web", ".venv", "*.md", "_vendor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "N", "RUF"]
 ignore = ["B008"]
 
+[tool.ruff.lint.per-file-ignores]
+# Tests import shared pytest fixtures by name from other test modules; the
+# fixture parameter then "redefines" the import, which is how pytest works.
+"tests/*" = ["F811"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-exclude = ["^web/", "^\\.venv/"]
+exclude = ["^web/", "^\\.venv/", "^_vendor/"]
 # What `mypy` with no argument checks, so the command is the same here and
 # in CI.
 files = ["sieve", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["mcp.*", "ruamel.*", "uvicorn.*"]
+# agentkit is the vendored kit under _vendor/, put on sys.path at runtime.
+module = ["mcp.*", "ruamel.*", "uvicorn.*", "agentkit", "agentkit.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

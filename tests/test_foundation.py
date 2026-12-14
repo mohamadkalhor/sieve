@@ -49,6 +49,10 @@ def _observation(**over: object) -> Observation:
     return Observation.model_validate(base)
 
 
+def _an_hour_ago() -> str:
+    return (datetime.now(UTC) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+
+
 def test_observations_are_append_only(store: Store) -> None:
     obs = _observation()
     assert store.add_observations([obs]) == 1
@@ -212,7 +216,9 @@ def test_write_routes_need_the_right_scope(tmp_path: Path, monkeypatch: pytest.M
 
         telemetry = client.post(
             "/v1/telemetry",
-            json=[{"model": "x/y", "ok": True, "at": "2026-09-07T12:00:00Z"}],
+            # Dated an hour ago, not on a fixed day: a fixed date falls
+            # out of the 30-day window and gets pruned on write.
+            json=[{"model": "x/y", "ok": True, "at": _an_hour_ago()}],
             headers={"Authorization": "Bearer other"},
         )
         assert telemetry.status_code == 200

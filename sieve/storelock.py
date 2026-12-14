@@ -33,6 +33,7 @@ Two properties this module owes its callers:
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import threading
@@ -69,7 +70,7 @@ DEFAULT_WAIT = 600.0
 POLL = 0.1
 
 
-class StoreBusy(RuntimeError):
+class StoreBusy(RuntimeError):  # noqa: N818  (public name, kept)
     """Another writer holds the store: nothing was written, try again later.
 
     Raised instead of blocking for ever, and instead of writing underneath
@@ -149,7 +150,7 @@ class StoreLock:
         """Is the store locked by *this* object?"""
         return self._took
 
-    def acquire(self) -> "StoreLock":
+    def acquire(self) -> StoreLock:
         """Take the lock, waiting, or raise :class:`StoreBusy`."""
         deadline = time.monotonic() + self.wait
         while True:
@@ -158,9 +159,7 @@ class StoreLock:
             try:
                 fd = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
             except OSError as exc:  # no data dir, no permission: say which
-                raise StoreBusy(
-                    f"cannot open {self.path}: {exc.strerror}"
-                ) from exc
+                raise StoreBusy(f"cannot open {self.path}: {exc.strerror}") from exc
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
@@ -185,13 +184,12 @@ class StoreLock:
             if entry.count > 0:
                 return
             del _HELD[self.path]
-        try:
+        # The descriptor is closed next whatever happens here.
+        with contextlib.suppress(OSError):
             fcntl.flock(entry.fd, fcntl.LOCK_UN)
-        except OSError:  # pragma: no cover -- the descriptor is going anyway
-            pass
         os.close(entry.fd)
 
-    def __enter__(self) -> "StoreLock":
+    def __enter__(self) -> StoreLock:
         return self.acquire()
 
     def __exit__(
@@ -199,9 +197,8 @@ class StoreLock:
         kind: type[BaseException] | None,
         value: BaseException | None,
         tb: TracebackType | None,
-    ) -> bool:
+    ) -> None:
         self.release()
-        return False
 
 
 def store_lock(target: Any, wait: float | None = None) -> StoreLock:

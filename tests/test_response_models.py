@@ -43,7 +43,20 @@ CALLS = [
 ]
 
 #: values that legitimately differ between two runs of the same code.
-VOLATILE = {"computed_at", "started", "finished", "seconds", "at", "next", "previous", "shipped_at", "observed_at", "pulled_at", "exported_at"}
+VOLATILE = {
+    "computed_at",
+    "started",
+    "finished",
+    "seconds",
+    "at",
+    "next",
+    "next_fire",
+    "previous",
+    "shipped_at",
+    "observed_at",
+    "pulled_at",
+    "exported_at",
+}
 
 
 def _scrub(value: Any) -> Any:
@@ -113,14 +126,23 @@ def _seed_run(cfg: Config) -> None:
     store = Store(cfg.db_path)
     store.db.execute(
         "INSERT INTO runs(id,step,requested_by,started,finished,ok,summary) VALUES(?,?,?,?,?,?,?)",
-        ("r_golden", "pull_sources", "test", "2026-09-01T10:00:00+00:00",
-         "2026-09-01T10:01:00+00:00", 1, "pulled"),
+        (
+            "r_golden",
+            "pull_sources",
+            "test",
+            "2026-09-01T10:00:00+00:00",
+            "2026-09-01T10:01:00+00:00",
+            1,
+            "pulled",
+        ),
     )
     store.db.commit()
     store.close()
 
 
-def test_bodies_match_golden(workspace: Config) -> None:  # noqa: F811
+def test_bodies_match_golden(workspace: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    # The schedule takes the box's timezone; pin it so the golden holds on any box.
+    monkeypatch.setenv("SIEVE_TZ", "America/Toronto")
     _seed_run(workspace)
     with TestClient(create_app(workspace)) as client:
         got = _capture(client, workspace)
@@ -135,7 +157,7 @@ def test_bodies_match_golden(workspace: Config) -> None:  # noqa: F811
         )
 
 
-def test_openapi_builds_and_names_the_models(  # noqa: F811
+def test_openapi_builds_and_names_the_models(
     workspace: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AGENT_V1", "1")
@@ -143,7 +165,14 @@ def test_openapi_builds_and_names_the_models(  # noqa: F811
         r = client.get("/v1/openapi.json")
         assert r.status_code == 200, r.text[:300]
         spec = r.json()
-    for path in ("/v1/leaderboard", "/v1/status", "/v1/models", "/v1/recommend", "/v1/runs", "/v1/config"):
+    for path in (
+        "/v1/leaderboard",
+        "/v1/status",
+        "/v1/models",
+        "/v1/recommend",
+        "/v1/runs",
+        "/v1/config",
+    ):
         op = spec["paths"][path]["get"]
         schema = op["responses"]["200"]["content"]["application/json"]["schema"]
         assert schema != {}, path

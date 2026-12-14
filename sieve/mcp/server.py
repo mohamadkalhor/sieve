@@ -282,7 +282,13 @@ def build_server(bridge: Bridge | None = None) -> Any:
         cursor: str | None = None,
     ) -> Any:
         """One page of the catalogue, optionally for one modality."""
-        args = {"modality": modality, "reachable": reachable, "q": q, "limit": limit, "cursor": cursor}
+        args = {
+            "modality": modality,
+            "reachable": reachable,
+            "q": q,
+            "limit": limit,
+            "cursor": cursor,
+        }
         return await hub.call("list_models", args)
 
     async def leaderboard(modality: str, metric: str | None = None) -> Any:

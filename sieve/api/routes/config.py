@@ -9,9 +9,9 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import PlainTextResponse
 
 from sieve.api.auth import Token, owner_of_request
-from sieve.api.v1_models import ConfigExport
 from sieve.api.auth import require as require_scope
 from sieve.api.routes.v1 import Read, config_of, error, only_sections, store_of
+from sieve.api.v1_models import ConfigExport
 from sieve.axes import control as axis_control
 from sieve.config_bundle import (
     ConfigBundle,

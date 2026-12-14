@@ -23,12 +23,12 @@ def _build(root: Path) -> Path:
     return web
 
 
-def _client(workspace: Config, tmp_path: Path) -> TestClient:  # noqa: F811
+def _client(workspace: Config, tmp_path: Path) -> TestClient:
     workspace.server.web = str(_build(tmp_path))
     return TestClient(create_app(workspace))
 
 
-def test_a_trailing_slash_redirects_to_the_one_address(workspace: Config, tmp_path: Path) -> None:  # noqa: F811
+def test_a_trailing_slash_redirects_to_the_one_address(workspace: Config, tmp_path: Path) -> None:
     with _client(workspace, tmp_path) as client:
         response = client.get("/seats/?seat=build", follow_redirects=False)
         assert response.status_code == 308
@@ -39,7 +39,7 @@ def test_a_trailing_slash_redirects_to_the_one_address(workspace: Config, tmp_pa
         assert "a.js" in page.text, "the prerendered page, not the shell"
 
 
-def test_a_missing_script_is_a_404_not_the_shell(workspace: Config, tmp_path: Path) -> None:  # noqa: F811
+def test_a_missing_script_is_a_404_not_the_shell(workspace: Config, tmp_path: Path) -> None:
     with _client(workspace, tmp_path) as client:
         assert client.get("/_app/immutable/a.js").text == "export {}"
         # what `/seats/` used to resolve `./_app/...` to
