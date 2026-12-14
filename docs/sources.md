@@ -28,6 +28,12 @@ paid list only (`tier = "pro"` in `[sources.aa_llm]` reads that one). The free
 list allows 100 requests a day, and `docs/the-loop.md` has the arithmetic
 showing a daily run uses about 7 of them.
 
+`aa_media` reads the five arena boards from the free lists too
+(`/api/v2/media/<board>/models/free`): the overall Elo and its interval. The
+per-category Elo, sample counts and ranks are on the paid boards only
+(`tier = "pro"` in `[sources.aa_media]`), so on the free lists the category
+axes and `maturity` keep the last values a paid board gave them.
+
 **It publishes no media prices at all.** That is not an oversight to route
 around — it measures quality and leaves cost to somebody else, which is why
 `fal` exists in this list.

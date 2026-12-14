@@ -174,6 +174,7 @@ def test_aa_media_makes_one_field_per_published_category(player: FixturePlayer) 
         name="aa_media",
         key_env="ARTIFICIAL_ANALYSIS_API_KEY",
         modalities=["text-to-video", "text-to-image"],
+        options={"tier": "pro"},
     )
     result = AAMediaSource().pull(cfg, player)
 
@@ -193,6 +194,32 @@ def test_aa_media_makes_one_field_per_published_category(player: FixturePlayer) 
     # a category carries its own sample size, not the model's overall one
     physics = next(o for o in result.observations if o.field == "elo:physics")
     assert physics.n is not None and physics.ci95 is not None
+
+
+def test_aa_media_reads_the_free_boards_by_default(player: FixturePlayer) -> None:
+    """Review H1: `/api/v2/data/media/` answers 410 Gone.
+
+    Without a paid key the five arenas come from the free lists, which carry
+    the overall Elo and its interval and nothing else; categories, sample
+    counts and ranks are the paid board's.
+    """
+    cfg = SourceConfig(
+        name="aa_media",
+        key_env="ARTIFICIAL_ANALYSIS_API_KEY",
+        modalities=["text-to-image", "image-editing", "text-to-video", "image-to-video"],
+    )
+    result = AAMediaSource().pull(cfg, player)
+
+    assert result.ok, result.warnings
+    assert {o.field for o in result.observations} == {"elo"}
+    assert {m.modality for m in result.models} == {
+        "text-to-image",
+        "image-editing",
+        "text-to-video",
+        "image-to-video",
+    }
+    elo = next(o for o in result.observations if o.modality == "text-to-image")
+    assert elo.ci95 is not None and elo.n is None
 
 
 def test_aa_media_publishes_no_price_so_none_is_invented(player: FixturePlayer) -> None:
@@ -225,6 +252,7 @@ def test_aa_media_records_which_endpoints_publish_categories(player: FixturePlay
         name="aa_media",
         key_env="ARTIFICIAL_ANALYSIS_API_KEY",
         modalities=["text-to-image", "image-editing", "text-to-video", "text-to-speech"],
+        options={"tier": "pro"},
     )
     result = AAMediaSource().pull(cfg, player)
 
@@ -416,7 +444,7 @@ def test_the_recordings_match_what_the_manifest_claims(player: FixturePlayer) ->
     is then quietly measuring something else.
     """
     manifest = json.loads((FIXTURES / "RECORDINGS.json").read_text(encoding="utf-8"))
-    assert len(manifest) == 28
+    assert len(manifest) == 33
 
     for name, entry in manifest.items():
         body = json.loads((FIXTURES / name).read_text(encoding="utf-8"))

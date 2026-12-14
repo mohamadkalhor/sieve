@@ -1,7 +1,11 @@
 """Artificial Analysis — image, video and speech models.
 
-Five endpoints under `/api/v2/data/media/`, each `?include_categories=true`,
-each its own modality. An arena Elo comes with `appearances` and a `ci95` that
+Five arena boards, each its own modality. By default they are read from the
+free lists, `/api/v2/media/<board>/models/free`: the overall Elo and its
+interval, nothing else. With `tier = "pro"` in `[sources.aa_media]` they are
+read from `/api/v2/media/<board>/models?include_categories=true`, which adds
+per-category Elo, sample counts and prices. (The old `/api/v2/data/media/`
+paths answer 410 Gone.) An arena Elo comes with `appearances` and a `ci95` that
 the API writes as a string like `"-12/12"`; both are kept, because a model with
 200 votes and a wide interval is not a safe primary and the `maturity` axis is
 how a profile says so.
@@ -35,8 +39,9 @@ from sieve.contracts import (
 )
 from sieve.sources.base import as_float, as_int, make_observation, slugify, utcnow
 
-BASE = "https://artificialanalysis.ai/api/v2/data/media"
 FREE_BASE = "https://artificialanalysis.ai/api/v2/media"
+#: The paid boards: the same paths without `/free`.
+BASE = FREE_BASE
 
 #: endpoint path -> the modality it measures.
 ENDPOINTS: dict[str, Modality] = {
@@ -115,6 +120,7 @@ PRICE_UNITS: dict[Modality, Unit] = {
 
 PRICE_KEYS = (
     "price_per_image",
+    "price_per_1k_images",
     "price_1k_images",
     "price_per_second",
     "price_1m_characters",
@@ -275,7 +281,8 @@ def _categories(entry: dict[str, Any]) -> list[Category]:
                 if not isinstance(item, dict):
                     continue
                 name = (
-                    item.get("format_category")
+                    item.get("label")
+                    or item.get("format_category")
                     or item.get("style_category")
                     or item.get("subject_matter_category")
                     or item.get("name")
@@ -284,7 +291,12 @@ def _categories(entry: dict[str, Any]) -> list[Category]:
                 )
                 value = item.get("elo", item.get("score", item.get("value")))
                 if name is not None:
-                    add(name, value, item.get("appearances"), item.get("ci95"))
+                    add(
+                        name,
+                        value,
+                        item.get("appearances", item.get("samples")),
+                        item.get("ci95", item.get("ci_95")),
+                    )
     return out
 
 
@@ -294,14 +306,14 @@ def _price_of(entry: dict[str, Any], model_id: str, modality: Modality, at: Any)
         value = as_float(pricing.get(key)) if isinstance(pricing, dict) else None
         if value is None:
             continue
-        if key == "price_1k_images":
+        if key in ("price_1k_images", "price_per_1k_images"):
             value /= 1000.0
         return Price(
             model_id=model_id,
             source="aa_media",
             unit=PRICE_UNITS.get(modality, "usd_per_second"),
             per_unit=value,
-            source_url=f"{BASE}/{modality}",
+            source_url=f"{BASE}/{modality}/models",
             observed_at=at,
         )
     return None
@@ -322,10 +334,18 @@ class AAMediaSource:
         # every model each board of this pull published, by modality -- what a
         # free-tier answer is checked against before its URL is believed
         boards: dict[Modality, set[str]] = {}
+        pro = str(cfg.options.get("tier", "free")).lower() in {"pro", "paid", "full"}
         for path, modality in ENDPOINTS.items():
             if modality not in wanted:
                 continue
-            self._pull_arena(http, headers, path, modality, at, result, boards)
+            if pro:
+                self._pull_arena(http, headers, path, modality, at, result, boards)
+            else:
+                # The free list carries the overall Elo and its interval. Arena
+                # boards share models by design (one image model sits on both
+                # image boards), so they are not checked against each other.
+                spec = FreeSpec(modality, {"elo": "elo"}, "ci_95", "elo")
+                self._pull_free(http, headers, path, spec, at, result, boards, vet=False)
 
         free = [
             (path, spec)
@@ -355,7 +375,7 @@ class AAMediaSource:
         result: PullResult,
         boards: dict[Modality, set[str]],
     ) -> None:
-        url = f"{BASE}/{path}"
+        url = f"{BASE}/{path}/models"
         response = http.get(url, headers=headers, params={"include_categories": "true"})
         if response.status != 200:
             result.warnings.append(f"aa_media: HTTP {response.status} from {url}")
@@ -396,7 +416,7 @@ class AAMediaSource:
     def _arena_observations(
         self, entry: dict[str, Any], model_id: str, modality: Modality, at: Any
     ) -> list[Observation]:
-        appearances = as_int(entry.get("appearances") or entry.get("votes"))
+        appearances = as_int(entry.get("appearances") or entry.get("samples") or entry.get("votes"))
         ci95 = parse_ci95(entry.get("ci95") or entry.get("ci_95") or entry.get("confidence"))
 
         out: list[Observation] = []
@@ -451,6 +471,8 @@ class AAMediaSource:
         at: Any,
         result: PullResult,
         boards: dict[Modality, set[str]],
+        *,
+        vet: bool = True,
     ) -> None:
         """One free-tier endpoint, read to the shape it really returns.
 
@@ -470,6 +492,8 @@ class AAMediaSource:
             response = http.get(url, headers=headers)
         except Exception as exc:  # a probe must not take the pull down
             result.warnings.append(f"aa_media: {path} free tier unreachable: {exc}")
+            if not vet:
+                result.ok = False  # an arena board is the source, not a probe
             return
         if response.status != 200:
             result.warnings.append(f"aa_media: {path} free tier answered HTTP {response.status}")
@@ -483,7 +507,7 @@ class AAMediaSource:
             return
 
         rows = [entry for entry in entries if isinstance(entry, dict)]
-        copied = copied_board(rows, spec.modality, boards)
+        copied = copied_board(rows, spec.modality, boards) if vet else None
         if copied is not None:
             other, shared = copied
             result.warnings.append(

@@ -283,7 +283,8 @@ def _pull_music_beside_images(directory: Path) -> object:
         name="aa_media",
         key_env="ARTIFICIAL_ANALYSIS_API_KEY",
         modalities=["text-to-image", "image-editing", "music"],
-        options={"free_music_instrumental": True, "free_music_with_vocals": True},
+        # the arenas as they were recorded: the paid boards, with categories
+        options={"tier": "pro", "free_music_instrumental": True, "free_music_with_vocals": True},
     )
     return AAMediaSource().pull(cfg, FixturePlayer(directory))
 
