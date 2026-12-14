@@ -297,7 +297,7 @@
   {/if}
   {#if locked}
     <p class="quiet">
-      Sign in, or paste a token with <code>profiles:write</code>, to run a step or change a
+      Sign in, or paste a token with <code>apply</code>, to run a step or change a
       schedule.
     </p>
   {/if}

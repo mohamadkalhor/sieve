@@ -11,8 +11,10 @@ actually reach, and hands the winners to wherever you route traffic. It never
 calls a model to test it, and your agents can steer it through a REST API and an
 MCP server, so selection keeps improving without you in the loop.
 
-Status: **phase 1**. See [PLAN.md](PLAN.md) for the whole design and
-[CONTRACTS.md](CONTRACTS.md) for the types every part shares.
+Status: **in daily use**, ranking one fleet's seats every night. See
+[PLAN.md](PLAN.md) for the whole design, [CONTRACTS.md](CONTRACTS.md) for the
+types every part shares and [deploy/README.md](deploy/README.md) for running it
+on a server.
 
 ## Three minutes
 

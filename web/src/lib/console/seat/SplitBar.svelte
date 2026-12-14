@@ -71,6 +71,15 @@
   });
 
   const segments = $derived(layout(settings.weights, settings.order, barPx));
+  /**
+   * The segments too narrow to carry their own name. On a phone that is all of
+   * them but the first, and a colour and a number say nothing about which axis
+   * it is, so these get a key under the bar -- each one a way into the same
+   * popover the segment opens.
+   */
+  const unnamed = $derived(
+    barPx > 0 ? segments.filter((segment) => !label(segment, labels[segment.axis]).text) : []
+  );
   const room = $derived(fits(settings.weights, settings.order, barPx));
   /** One divider per boundary: the gap before segment `index`, for `index` >= 1. */
   const dividers = $derived(segments.map((_before, index) => index).slice(1));
@@ -256,6 +265,23 @@
   {/if}
 </div>
 
+{#if unnamed.length}
+  <ul class="key" aria-label="Axes the bar has no room to name">
+    {#each unnamed as segment (segment.axis)}
+      <li>
+        <button
+          type="button"
+          onclick={(event) => (openAxis = { axis: segment.axis, element: event.currentTarget })}
+        >
+          <span class="swatch" style="background: {segment.color}"></span>
+          <span>{labels[segment.axis]}</span>
+          <span class="mono">{Math.round(segment.weight * 100)}</span>
+        </button>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
 {#if openAxis}
   <AxisPopover
     open={true}
@@ -285,6 +311,48 @@
 {/if}
 
 <style>
+  .key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .key button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0 2px;
+    border: 0;
+    background: none;
+    color: var(--c-ink-2);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  /* The key is a phone's way into an axis the bar cannot name, so on a phone
+     (and on any touch screen) each entry is a full tap target. */
+  @media (pointer: coarse), (max-width: 899px) {
+    .key button {
+      min-height: 44px;
+    }
+  }
+
+  .key .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+
+  .key .mono {
+    font-family: var(--font-mono);
+  }
+
   .row {
     display: flex;
     align-items: center;
@@ -360,6 +428,11 @@
     .divider {
       width: 44px;
       margin-left: -22px;
+    }
+
+    .add {
+      width: 44px;
+      height: 44px;
     }
   }
 

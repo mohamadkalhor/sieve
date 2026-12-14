@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { session } from '$lib/session.svelte';
   import { page } from '$app/stores';
   import { goto } from '$app/navigation';
   import { api, explainError, type SourceFieldRow, type SourceRow } from '$lib/api/client';
@@ -33,8 +34,11 @@
     });
   });
 
+  // Only a source `/v1/sources` lists has a fields list to ask for. The Cost
+  // axis reads `price`, which is the engine's own and not a source, and asking
+  // for its fields was a 404 on every visit.
   async function loadFields(source: string) {
-    if (!source || choices[source]) return;
+    if (!source || choices[source] || !sources.some((row) => row.name === source)) return;
     const found = await api.sourceFields(source);
     if (found.ok) choices = { ...choices, [source]: found.value };
   }
@@ -72,7 +76,9 @@
 <a class="back" href="/axes">← Axes</a>
 <h1>{adding ? 'New axis' : form.label}</h1>
 {#if loading}<p>Loading…</p>{:else}
+  {#if !session.signedIn}
   <label class="token"><span>Token (profiles:write)</span><input type="password" bind:value={token} autocomplete="off" /></label>
+  {/if}
   <div class="grid">
     <label><span>Name</span><input bind:value={form.name} disabled={!adding} pattern="[A-Za-z0-9_-]+" /></label>
     <label><span>Modality</span><select bind:value={form.modality} disabled={!adding}>{#each ['llm','text-to-image','image-editing','text-to-video','image-to-video','video-editing','text-to-speech','speech-to-text','speech-to-speech','music'] as modality}<option value={modality}>{modality}</option>{/each}</select></label>

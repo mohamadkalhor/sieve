@@ -225,6 +225,7 @@
     class="search"
     type="search"
     placeholder="Search…"
+    aria-label="Search the unscored models"
     bind:value={search}
     spellcheck="false"
     autocomplete="off"
