@@ -4,6 +4,7 @@
 | --- | --- |
 | `sieve.service` | The API and web app on 127.0.0.1:8111. The loop runs inside it, on the schedule in `/v1/schedules`. |
 | `sieve-scorer.service`, `.timer` | Optional: files a weekly card for an agent to score the models no source covers. |
+| `sieve-backup.py`, `sieve-backup.service`, `.timer` | Nightly at 03:45 Toronto: a checked copy of the store in `/srv/sieve/backups`, seven kept. |
 | `Dockerfile`, `compose.yaml` | The same service in a container. |
 
 There is no timer for the loop. The service runs it, and a timer as well would
@@ -23,6 +24,38 @@ The unit expects the checkout at `/srv/sieve` with its virtualenv in
 
 Before restarting on new code, run `./.deploy-check` from the checkout. It runs
 the tests and starts the new code against a scratch store.
+
+## Backups
+
+The seats, their weights and settings, decisions, aliases, cost multipliers,
+hand scores, connectors, people and keys (stored as hashes) cannot be pulled
+again, so they are copied every night. Scores, prices and rankings are left
+out, because the next pull brings them back; `--full` keeps them too.
+
+```bash
+sudo install -d -o sieve -g sieve -m 750 /srv/sieve/backups
+sudo cp deploy/sieve-backup.service deploy/sieve-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start sieve-backup        # one copy now, to see it work
+journalctl -u sieve-backup -n 5
+sudo systemctl enable --now sieve-backup.timer
+```
+
+The script needs only Python's standard library, so it works on any version
+of sieve and does not stop the service. A copy counts only once it opens,
+passes `PRAGMA integrity_check` and holds the profiles table.
+
+To test a restore without touching the live store:
+
+```bash
+mkdir -p /tmp/sieve-restore && cp /srv/sieve/backups/sieve-<newest>.db /tmp/sieve-restore/sieve.db
+python3 deploy/sieve-backup.py --check /tmp/sieve-restore/sieve.db
+```
+
+To restore for real: stop `sieve`, copy a backup over `data/sieve.db` (keep
+the old file aside), start `sieve`, then run the `full` step to pull the
+scores back. The folder is on the same disk as the store, so add
+`/srv/sieve/backups` to whatever copies the box's backups elsewhere.
 
 ## Helpers that are not in this repo yet
 

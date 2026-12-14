@@ -1,0 +1,29 @@
+# Nightly copy of the store (review H2): what cannot be pulled again, checked
+# before it counts, seven kept. See sieve-backup.py for what a copy holds and
+# how to restore one. It reads the live file through SQLite's online backup,
+# so sieve keeps running.
+[Unit]
+Description=Sieve — nightly copy of the store
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/sieve
+ExecStart=/srv/sieve/.venv/bin/python /srv/sieve/deploy/sieve-backup.py --store /srv/sieve/data/sieve.db --dest /srv/sieve/backups --keep 7
+
+User=sieve
+Group=sieve
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+# The store is only read, but SQLite needs the folder writable for its -shm
+# file when the database is in WAL mode.
+ReadWritePaths=/srv/sieve/data /srv/sieve/backups

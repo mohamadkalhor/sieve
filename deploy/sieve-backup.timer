@@ -1,0 +1,12 @@
+[Unit]
+Description=Sieve — nightly copy of the store
+
+[Timer]
+# Before the loop (04:30 Toronto) and the old prune (04:40), so a copy is
+# never taken halfway through either, whatever zone the box's clock is in.
+OnCalendar=*-*-* 03:45:00 America/Toronto
+RandomizedDelaySec=5m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
