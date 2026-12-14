@@ -325,3 +325,70 @@ def test_the_real_music_boards_pass_the_same_check() -> None:
     assert "suno/suno-v5-5" in {o.model_id for o in stored}
     assert pulled.ok is True  # type: ignore[attr-defined]
     assert not [w for w in pulled.warnings if "board" in w], pulled.warnings  # type: ignore[attr-defined]
+
+
+def test_check_warns_not_fails_on_a_paid_only_media_field(tmp_path: Path) -> None:
+    """On the free lists a per-category Elo is real but never arrives.
+
+    `sieve check` fails an axis whose field nothing publishes -- that is how a
+    misspelt category is caught. A category field read on a box that pulls the
+    free boards is spelt right; it only needs `tier = "pro"`. That is a warning,
+    and a misspelt field from any other source still fails.
+    """
+    from types import SimpleNamespace
+
+    from sieve import cli
+    from sieve.contracts import Axis, AxisField
+    from sieve.sources.base import make_observation
+    from sieve.store import Store
+
+    db = tmp_path / "sieve.db"
+    store = Store(db)
+    seen = [
+        make_observation(
+            model_id="acme/vid-1",
+            modality="text-to-video",
+            source="aa_media",
+            field="elo",
+            value=1100.0,
+        ),
+        make_observation(
+            model_id="acme/vid-1",
+            modality="text-to-video",
+            source="openrouter",
+            field="context",
+            value=8.0,
+        ),
+    ]
+    store.add_observations([o for o in seen if o is not None])
+
+    def axis(name: str, source: str, field: str) -> Axis:
+        return Axis(
+            name=name,
+            modality="text-to-video",
+            label=name,
+            describes=name,
+            fields=[AxisField(source=source, field=field)],
+        )
+
+    axes = [
+        axis("physics", "aa_media", "elo:physics"),
+        axis("typo", "openrouter", "contxt"),
+        axis("overall", "aa_media", "elo"),
+    ]
+
+    def judged(tier: str | None) -> tuple[list[str], list[str]]:
+        options = {} if tier is None else {"tier": tier}
+        cfg = SimpleNamespace(
+            db_path=db, sources={"aa_media": SourceConfig(name="aa_media", options=options)}
+        )
+        return cli._axes_against_the_data(cfg, axes)  # type: ignore[arg-type]
+
+    dead, paid_only = judged(None)
+    assert [d.split("'")[1] for d in dead] == ["typo"]
+    assert len(paid_only) == 1 and "'physics'" in paid_only[0] and "tier" in paid_only[0]
+
+    # with the paid boards asked for, a missing category is a real failure again
+    dead, paid_only = judged("pro")
+    assert sorted(d.split("'")[1] for d in dead) == ["physics", "typo"]
+    assert paid_only == []

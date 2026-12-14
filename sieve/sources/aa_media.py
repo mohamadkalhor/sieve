@@ -24,6 +24,7 @@ than stored under it -- see `copied_board`.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from typing import Any, ClassVar, NamedTuple
 
 from sieve.catalog.registry import canonical_id
@@ -131,6 +132,17 @@ PRICE_KEYS = (
 CATEGORY_KEYS = ("style_category", "subject_matter_category", "format_category", "categories")
 
 _CI = re.compile(r"[-+]?\s*([0-9]*\.?[0-9]+)\s*/\s*[-+]?\s*([0-9]*\.?[0-9]+)")
+
+
+#: The fields the free boards publish. Everything else this source files --
+#: the per-category `elo:<label>` and the maturity counts -- comes from the paid
+#: boards only.
+FREE_FIELDS = frozenset({"elo"})
+
+
+def is_pro(options: Mapping[str, Any]) -> bool:
+    """Whether `[sources.aa_media]` asks for the paid boards (`tier = "pro"`)."""
+    return str(options.get("tier", "free")).lower() in {"pro", "paid", "full"}
 
 
 def parse_ci95(raw: Any) -> float | None:
@@ -334,7 +346,7 @@ class AAMediaSource:
         # every model each board of this pull published, by modality -- what a
         # free-tier answer is checked against before its URL is believed
         boards: dict[Modality, set[str]] = {}
-        pro = str(cfg.options.get("tier", "free")).lower() in {"pro", "paid", "full"}
+        pro = is_pro(cfg.options)
         for path, modality in ENDPOINTS.items():
             if modality not in wanted:
                 continue
