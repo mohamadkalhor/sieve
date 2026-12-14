@@ -20,10 +20,13 @@ axis pointed at the wrong source is a confident wrong answer.
 
 ### Artificial Analysis — `aa_llm`, `aa_media`
 
-<https://artificialanalysis.ai>. The benchmark spine: 644 LLMs with per-evaluation
-scores, and 482 media models with per-category Elo. Needs
-`ARTIFICIAL_ANALYSIS_API_KEY`; the free tier allows 1,000 requests a day, and
-`docs/the-loop.md` has the arithmetic showing an hourly run uses 144 of them.
+<https://artificialanalysis.ai>. The benchmark spine. Needs
+`ARTIFICIAL_ANALYSIS_API_KEY`. `aa_llm` reads the free list
+(`/api/v2/language/models/free`): the intelligence index, the domain indexes,
+prices and measured speed, but not the per-evaluation scores, which are on the
+paid list only (`tier = "pro"` in `[sources.aa_llm]` reads that one). The free
+list allows 100 requests a day, and `docs/the-loop.md` has the arithmetic
+showing a daily run uses about 7 of them.
 
 **It publishes no media prices at all.** That is not an oversight to route
 around — it measures quality and leaves cost to somebody else, which is why

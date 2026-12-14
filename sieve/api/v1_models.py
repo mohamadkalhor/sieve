@@ -83,6 +83,8 @@ class StatusResponse(_Open):
     reachable: int
     unscored: int
     telemetry_at: str | None = None
+    #: The newest telemetry row per sender (the name of the token that posted it).
+    telemetry_marks: dict[str, str] = {}
     #: Each enabled source: when it last pulled cleanly, and whether it is stale.
     sources: list[dict[str, Any]] = []
     #: Plain sentences for what needs a look -- a stale source, failing runs.

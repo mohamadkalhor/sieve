@@ -1,3 +1,10 @@
+# The one long-running unit. The loop (pull, harvest, rank, ship) runs inside
+# it on the schedule kept in the database (`/v1/schedules`), so there is no
+# separate timer for it: a timer as well would run the loop twice.
+#
+# The paths are the server's, /srv/sieve. To install somewhere else, keep this
+# file and override WorkingDirectory, ExecStart and ReadWritePaths in a drop-in
+# (`systemctl edit sieve`) rather than editing the copy in the repo.
 [Unit]
 Description=Sieve — weighted model selection
 Documentation=https://github.com/mohamadkalhor/sieve
@@ -9,10 +16,10 @@ Type=exec
 # Keys live here, not in sieve.toml. The leading `-` means the unit still
 # starts when the file is absent: OpenRouter needs no key.
 EnvironmentFile=-/etc/default/sieve
-WorkingDirectory=/opt/sieve
+WorkingDirectory=/srv/sieve
 # `--no-server-header`: the version of the server we run is nobody's business
 # but ours, and gate's unit already starts this way.
-ExecStart=/opt/sieve/.venv/bin/uvicorn sieve.api.app:app --host 127.0.0.1 --port 8111 --no-server-header
+ExecStart=/srv/sieve/.venv/bin/uvicorn sieve.api.app:app --host 127.0.0.1 --port 8111 --no-server-header
 Restart=on-failure
 RestartSec=5
 
@@ -33,13 +40,14 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
-ReadWritePaths=/opt/sieve/data /opt/sieve/out /opt/sieve/profiles
+ReadWritePaths=/srv/sieve/data /srv/sieve/out /srv/sieve/profiles
 
-# The box has 4 GB. 400M was set when a ranking was a scan of the observation
-# table and the service sat at 142 MiB; once several of those overlapped, the
-# cap was reached, the process swapped, and everything stopped answering for
+# 400M was set when a ranking was a scan of the observation table and the
+# service sat at 142 MiB; once several of those overlapped, the cap was
+# reached, the process swapped, and everything stopped answering for
 # twenty-two minutes. The scan is gone and the built views are bounded, so this
-# is headroom for a run and a few requests at once, not a licence to grow.
+# is headroom for a run and a few requests at once, not a licence to grow. The
+# box has 8 GB; `/v1/status` is where to look before changing this.
 MemoryMax=1G
 TasksMax=64
 

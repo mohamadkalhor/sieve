@@ -189,17 +189,21 @@ def test_without_a_published_reset_it_falls_back_to_backoff() -> None:
 # --------------------------------------------------------------------------- #
 
 
-def test_the_timer_calls_one_command_that_cannot_be_half_skipped() -> None:
-    """Two ExecStart lines meant a failed pull skipped the re-rank entirely."""
-    service = (REPO / "deploy" / "sieve-run.service").read_text(encoding="utf-8")
-    starts = [line for line in service.splitlines() if line.startswith("ExecStart=")]
-    assert len(starts) == 1, f"one command, not a chain systemd stops halfway: {starts}"
-    assert starts[0].endswith("sieve run")
+def test_no_unit_runs_the_loop_beside_the_scheduler() -> None:
+    """Review D4: the loop runs inside the service; a timer as well ran it twice."""
+    deploy = REPO / "deploy"
+    assert not (deploy / "sieve-run.timer").exists()
+    for unit in deploy.glob("*.service"):
+        for line in unit.read_text(encoding="utf-8").splitlines():
+            if line.startswith("ExecStart="):
+                assert "sieve run" not in line, f"{unit.name} runs the loop: {line}"
 
-    timer = (REPO / "deploy" / "sieve-run.timer").read_text(encoding="utf-8")
-    assert "OnCalendar=hourly" in timer
-    assert "Persistent=true" in timer, "a machine asleep at the hour still runs once"
-    assert "RandomizedDelaySec" in timer, "the AA limit is per key, not per host"
+
+def test_the_units_use_the_servers_paths() -> None:
+    """Review D4: the repo said /opt/sieve while the server used /srv/sieve."""
+    service = (REPO / "deploy" / "sieve.service").read_text(encoding="utf-8")
+    assert "/opt/sieve" not in service
+    assert "WorkingDirectory=/srv/sieve" in service
 
 
 def test_the_rate_limit_arithmetic_is_written_down() -> None:
@@ -207,6 +211,6 @@ def test_the_rate_limit_arithmetic_is_written_down() -> None:
     doc = (REPO / "docs" / "the-loop.md").read_text(encoding="utf-8")
     # the doc is prose and wraps, so compare on the words rather than the layout
     flat = " ".join(doc.split())
-    assert "1,000 requests a day" in flat
-    assert "144" in flat, "six requests an hour, spelled out"
+    assert "100 requests a day" in flat
+    assert "7 × 24 = 168" in flat, "why hourly does not fit"  # noqa: RUF001
     assert "per key, not per host" in flat

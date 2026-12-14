@@ -458,7 +458,11 @@ def _rank_profile(
     ranks: list[Rank] = []
     for model_id, result in scored.items():
         score, confidence, contributions = result
-        health_value = health_by_model.get(model_id, 1.0)
+        health_value = (
+            health_mod.health_of(health_by_model, model_id, local.get(model_id, []))
+            if health_mod is not None
+            else 1.0
+        )
         boost = prefix_factor(local.get(model_id, []), profile.prefix_weights)
         axis_scores = [
             AxisScore(

@@ -1602,7 +1602,7 @@ def post_telemetry(
     CONTRACTS section 4: telemetry is pruned to 30 days, and a write is the
     natural moment -- the table only grows when someone is writing to it.
     """
-    return _accept_telemetry(request, body)
+    return _accept_telemetry(request, body, token.name)
 
 
 @router.post("/telemetry/batch")
@@ -1612,10 +1612,12 @@ def post_telemetry_batch(
     token: Annotated[Token, Depends(require_scope("telemetry"))],
 ) -> dict[str, int]:
     """Accept call outcomes as `{"events": [...]}`; answers as `POST /v1/telemetry`."""
-    return _accept_telemetry(request, body.events)
+    return _accept_telemetry(request, body.events, token.name)
 
 
-def _accept_telemetry(request: Request, body: list[TelemetryEvent]) -> dict[str, int]:
+def _accept_telemetry(
+    request: Request, body: list[TelemetryEvent], origin: str | None = None
+) -> dict[str, int]:
     store = store_of(request)
 
     canonical: dict[str, str] = {}
@@ -1629,7 +1631,7 @@ def _accept_telemetry(request: Request, body: list[TelemetryEvent]) -> dict[str,
         else event.model_copy(update={"model": canonical[event.model]})
         for event in body
     ]
-    accepted = store.add_telemetry(resolved)
+    accepted = store.add_telemetry(resolved, origin=origin or None)
     pruned = store.prune_telemetry()
     return {"accepted": accepted, "pruned": pruned}
 
@@ -1879,6 +1881,9 @@ def get_status(request: Request, sections: str | None = None, _: Read = None) ->
         "reachable": counted["reachable"],
         "unscored": counted["unscored"],
         "telemetry_at": calls["last"],
+        # The newest row per sender. A sender resumes from its own mark, not from
+        # `telemetry_at`, which another sender may have moved past its calls.
+        "telemetry_marks": store.telemetry_marks(),
         "sources": alerts_module.sources_block(cfg, store),
         "alerts": alerts_module.alerts(cfg, store),
         "user": (
