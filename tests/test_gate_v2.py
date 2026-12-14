@@ -144,8 +144,12 @@ def test_gate_forwards_the_whole_cookie_header_and_the_app_slug(
     box: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake = stub_gate(
-        user_id=17, email="ada@example.test", name="Ada", role="member",
-        status="active", app="sieve",
+        user_id=17,
+        email="ada@example.test",
+        name="Ada",
+        role="member",
+        status="active",
+        app="sieve",
     )
     monkeypatch.setattr(httpx, "get", fake)
     with TestClient(create_app(box)) as client:
@@ -284,7 +288,7 @@ def _edge_app(
     monkeypatch.setattr(auth, "gate_identity", lambda request: object() if session else None)
     if bearer_ok is not None:
         monkeypatch.setattr(
-            auth, "resolve_bearer", lambda request, secret: (object() if bearer_ok else None)
+            auth, "resolve_bearer", lambda request, secret: object() if bearer_ok else None
         )
     app = Starlette(routes=[Route("/v1/ping", _ping, methods=["GET", "POST"])])
     app.add_middleware(EdgeAuthMiddleware)
@@ -309,9 +313,7 @@ def test_edge_with_no_bearer_and_no_session_is_401(monkeypatch: pytest.MonkeyPat
 def test_edge_with_junk_bearer_is_401_never_anonymous(monkeypatch: pytest.MonkeyPatch) -> None:
     app = _edge_app(monkeypatch, session=False, bearer_ok=False)
     with TestClient(app) as client:
-        got = client.get(
-            "/v1/ping", headers={**EDGE, "Authorization": "Bearer sv_not-a-real-one"}
-        )
+        got = client.get("/v1/ping", headers={**EDGE, "Authorization": "Bearer sv_not-a-real-one"})
         assert got.status_code == 401
 
 
@@ -361,9 +363,7 @@ def test_csrf_belt_refuses_cross_site_and_foreign_origin(monkeypatch: pytest.Mon
         assert cross_site.status_code == 403
         assert cross_site.json()["error"]["code"] == "cross_site"
 
-        foreign_origin = client.post(
-            "/v1/ping", headers={**EDGE, "Origin": "https://evil.example"}
-        )
+        foreign_origin = client.post("/v1/ping", headers={**EDGE, "Origin": "https://evil.example"})
         assert foreign_origin.status_code == 403
 
         same_site = client.post(

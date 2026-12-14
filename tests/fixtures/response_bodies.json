@@ -8538,7 +8538,7 @@
      "at_time": "04:30",
      "last_fired": null,
      "mode": "daily",
-     "next_fire": "2026-09-29T08:30:00+00:00",
+     "next_fire": "9999-99-99T99:99:99+99:99",
      "step": "full",
      "timezone": "America/Toronto"
     },

@@ -68,7 +68,7 @@ def _rank(cfg: Config, store: Store, name: str) -> list[str]:
     return [r.model_id for r in sorted(ranking.ranks, key=lambda r: r.position) if r.position]
 
 
-def test_an_image_seat_positions_no_llm(workspace: Config) -> None:  # noqa: F811
+def test_an_image_seat_positions_no_llm(workspace: Config) -> None:
     llms = _serve_an_image_model(workspace)
     assert llms, "the fixture's gateway reaches llms, or this proves nothing"
     store = Store(workspace.db_path)
@@ -83,7 +83,7 @@ def test_an_image_seat_positions_no_llm(workspace: Config) -> None:  # noqa: F81
 
 
 def test_an_id_the_catalogue_holds_in_two_modalities_is_reachable_in_both(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
 ) -> None:
     """The catalogue's claim decides, not a guess of one modality per id."""
     now = datetime.now(UTC)
@@ -108,7 +108,7 @@ def test_an_id_the_catalogue_holds_in_two_modalities_is_reachable_in_both(
         store.close()
 
 
-def test_an_image_seat_neither_offers_nor_ships_an_llm(workspace: Config) -> None:  # noqa: F811
+def test_an_image_seat_neither_offers_nor_ships_an_llm(workspace: Config) -> None:
     llms = _serve_an_image_model(workspace)
     with TestClient(create_app(workspace)) as client:
         preview = client.post("/v1/profiles/image_general/preview", json={}).json()

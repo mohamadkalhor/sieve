@@ -44,7 +44,9 @@ def test_a_second_attempt_does_not_double_the_snapshot(tmp_path: Path) -> None:
     sid = store.new_snapshot(source_rows=2, sid="job-snap")
     store.add_observations([_obs(T0), _obs(T0, 7.0, "speed")], snapshot=sid, replace=True)
     later = T0 + timedelta(minutes=3)
-    store.add_observations([_obs(later, 51.0), _obs(later, 7.0, "speed")], snapshot=sid, replace=True)
+    store.add_observations(
+        [_obs(later, 51.0), _obs(later, 7.0, "speed")], snapshot=sid, replace=True
+    )
     assert _count(store, sid) == 2
     kept = {o.field: o.value for o in store.observations_for("maker/one")}
     assert kept == {"intelligence": 51.0, "speed": 7.0}
@@ -78,7 +80,12 @@ def test_a_retried_price_is_the_latest_one_not_a_second_price(tmp_path: Path) ->
 
     def price(at: datetime, out: float) -> Price:
         return Price(
-            model_id="maker/one", source="aa", unit="usd_per_1m_tokens", input=1.0, output=out, observed_at=at
+            model_id="maker/one",
+            source="aa",
+            unit="usd_per_1m_tokens",
+            input=1.0,
+            output=out,
+            observed_at=at,
         )
 
     store.add_prices([price(T0, 2.0)])
@@ -105,9 +112,7 @@ def test_a_retried_pull_job_holds_its_rows_once(on, monkeypatch) -> None:  # typ
             observations=[_obs(at)],
         )
 
-    monkeypatch.setattr(
-        "sieve.plugins.load", Mock(return_value=SimpleNamespace(pull=pull))
-    )
+    monkeypatch.setattr("sieve.plugins.load", Mock(return_value=SimpleNamespace(pull=pull)))
     handler = on.app.state.aio_jobs.kind(v1_jobs.PULL).handler
     ctx = SimpleNamespace(job_id="job-x", input={"source": SOURCE, "force": True}, failure=None)
     first = handler(ctx)

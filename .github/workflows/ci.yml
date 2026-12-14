@@ -30,17 +30,30 @@ jobs:
           enable-cache: true
 
       - run: uv sync --frozen
-      - run: uv run ruff check
-      - run: uv run ruff format --check
-      - run: uv run mypy
-      - run: uv run pytest -q
+
+      # Every check below runs even when one before it failed, so a red lint
+      # never hides a red test again (it hid them from September to December).
+      - name: lint
+        if: ${{ !cancelled() }}
+        run: uv run ruff check
+      - name: format
+        if: ${{ !cancelled() }}
+        run: uv run ruff format --check
+      - name: types
+        if: ${{ !cancelled() }}
+        run: uv run mypy
+      - name: tests
+        if: ${{ !cancelled() }}
+        run: uv run pytest -q
 
       - name: types.ts is not stale
+        if: ${{ !cancelled() }}
         run: |
           uv run sieve export-types
           git diff --exit-code web/src/lib/types.ts
 
       - name: axes and profiles validate
+        if: ${{ !cancelled() }}
         run: uv run sieve check
 
   web:
@@ -61,16 +74,24 @@ jobs:
       - working-directory: web
         run: pnpm install --frozen-lockfile
 
-      - working-directory: web
+      - name: lint
+        if: ${{ !cancelled() }}
+        working-directory: web
         run: pnpm lint
 
-      - working-directory: web
+      - name: check
+        if: ${{ !cancelled() }}
+        working-directory: web
         run: pnpm check
 
-      - working-directory: web
+      - name: test
+        if: ${{ !cancelled() }}
+        working-directory: web
         run: pnpm test
 
-      - working-directory: web
+      - name: build
+        if: ${{ !cancelled() }}
+        working-directory: web
         run: pnpm build
 
       - uses: actions/upload-artifact@v4
@@ -79,9 +100,10 @@ jobs:
           path: web/build
           retention-days: 7
 
+  # The browser suite builds what it needs itself, so it runs alongside the
+  # other jobs rather than after them: a red lint no longer skips it.
   smoke:
     runs-on: ubuntu-latest
-    needs: [python, web]
     steps:
       - uses: actions/checkout@v4
 

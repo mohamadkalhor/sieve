@@ -29,16 +29,16 @@ import logging
 import os
 import secrets
 import sys
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping
+from typing import Any, cast
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
-from sieve import __version__
-from sieve import owners
+from sieve import __version__, owners
 from sieve import tokens as script_tokens
 from sieve.api import auth
 from sieve.store import Store
@@ -147,9 +147,9 @@ def kit_scopes(scopes: Iterable[str]) -> frozenset[str]:
     was never granted.
     """
     found = {str(one).strip() for one in scopes if str(one).strip()}
-    return frozenset(
-        KIT_SCOPES[one] for one in found if one in KIT_SCOPES
-    ) | frozenset(found & PASSTHROUGH_SCOPES)
+    return frozenset(KIT_SCOPES[one] for one in found if one in KIT_SCOPES) | frozenset(
+        found & PASSTHROUGH_SCOPES
+    )
 
 
 def kit_role_scopes() -> dict[str, frozenset[str]]:
@@ -322,7 +322,7 @@ def owner_status(app: Any, owner_id: str) -> tuple[str, str | None]:
     gate_id = str(getattr(found, "gate_id", "") or "").strip()
     if not gate_id:
         return ("gone", None)
-    return lookup(gate_id)
+    return cast(tuple[str, str | None], lookup(gate_id))
 
 
 def gate_lookup(app: Any) -> Any:
@@ -352,7 +352,8 @@ def session_lookup(app: Any, cookie: str | None) -> Any:
     is what sieve already does: gate answering a role this box does not know
     grants nothing.
     """
-    token = auth.gate_identity(_CookieCall(app, cookie))
+    # A stand-in with the two attributes `gate_identity` reads off a request.
+    token = auth.gate_identity(cast(Request, _CookieCall(app, cookie)))
     if token is None:
         return None
     role = _role_of(token.scopes)
@@ -436,7 +437,7 @@ def store_busy_message(busy: BaseException) -> str:
 
 def _refuse(status: int, code: str) -> Exception:
     kit = _kit()
-    return kit.errors.APIError(status, code, kit.errors.MESSAGES[code])
+    return cast(Exception, kit.errors.APIError(status, code, kit.errors.MESSAGES[code]))
 
 
 def _token_for(request: Request, principal: Any) -> Any:
@@ -552,6 +553,7 @@ def _skips_idempotency(route: APIRoute) -> bool:
     methods = route.methods or set()
     return any(m in methods and route.path_format == path for m, path in NO_IDEM_ROUTES)
 
+
 LLMS_TEXT = """# sieve
 
 sieve decides where an LLM request goes: it holds the profiles, axes, aliases
@@ -655,7 +657,7 @@ def submit(
             None if claim is None else (lambda job_id: claim.set_job(job_id, db=store.connection))
         ),
     )
-    return job.submitted()
+    return cast(dict[str, Any], job.submitted())
 
 
 def submit_pull(request: Request, source: str, *, force: bool = False) -> JSONResponse:
@@ -909,7 +911,7 @@ def _wrapped(route: APIRoute, store: Any) -> Callable[..., Any]:
     if getattr(endpoint, WRAPPED, False):
         return endpoint
     required = route.path_format in RUN_ROUTES
-    wrapped = store.idempotent(required=required)(endpoint)
+    wrapped: Callable[..., Any] = store.idempotent(required=required)(endpoint)
     setattr(wrapped, WRAPPED, True)
     if required:
         _kit().limits.run_route(wrapped)
@@ -935,7 +937,9 @@ def _rebuilt(route: APIRoute, endpoint: Callable[..., Any]) -> APIRoute:
 
     holder = APIRouter()
     holder.add_api_route(route.path, endpoint, **_route_kwargs(route))
-    return holder.routes[-1]
+    rebuilt = holder.routes[-1]
+    assert isinstance(rebuilt, APIRoute)
+    return rebuilt
 
 
 def _copy_router(original: Any, store: Any) -> Any:

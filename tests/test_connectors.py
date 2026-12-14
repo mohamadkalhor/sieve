@@ -32,7 +32,7 @@ from sieve.connectors.openai_compat import OpenAICompatConnector
 from sieve.connectors.registry import adapter_for, kinds
 from sieve.connectors.seed import from_toml
 from sieve.contracts import Chain, Connector, InventoryConfig, TargetConfig
-from sieve.pinned import AddressRefused, AllowedHosts, host_port
+from sieve.pinned import AllowedHosts, host_port
 from sieve.secrets import SecretConfig, Secrets
 from sieve.store import Store
 

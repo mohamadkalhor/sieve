@@ -106,9 +106,7 @@ class GateStub:
 def _gate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[GateStub]:
     """A gate that is always reachable and always says `owner`."""
     auth._gate_cache.clear()
-    fake = GateStub(
-        user_id=17, email=ADA, name="Ada", role="owner", status="active", app="sieve"
-    )
+    fake = GateStub(user_id=17, email=ADA, name="Ada", role="owner", status="active", app="sieve")
     monkeypatch.setattr(httpx, "get", fake)
     monkeypatch.setattr(httpx, "Client", fake.client)
     yield fake
@@ -250,18 +248,14 @@ def test_on_a_read_with_no_credential_is_told_to_sign_in(on: TestClient) -> None
     assert answer.json()["error"]["code"] == "sign_in"
 
 
-def test_on_a_read_with_the_configured_token_is_the_owner(
-    on: TestClient, seats: Store
-) -> None:
+def test_on_a_read_with_the_configured_token_is_the_owner(on: TestClient, seats: Store) -> None:
     assert on.get("/v1/profiles", headers=BOX).status_code == 200
     who = on.get("/v1/me", headers=BOX).json()
     assert who["email"] == OWNER_EMAIL
     assert who["role"] == "owner"
 
 
-def test_on_a_read_with_a_minted_key_is_that_person(
-    on: TestClient, seats: Store
-) -> None:
+def test_on_a_read_with_a_minted_key_is_that_person(on: TestClient, seats: Store) -> None:
     secret, _ = secret_for(seats, ADA, {"read"})
     assert on.get("/v1/profiles", headers=auth_header(secret)).status_code == 200
     assert on.get("/v1/me", headers=auth_header(secret)).json()["email"] == ADA
@@ -290,9 +284,7 @@ def test_on_a_bearer_and_a_cookie_together_are_refused(on: TestClient) -> None:
     assert answer.json()["error"]["code"] == "mixed_credentials"
 
 
-def test_on_a_write_without_the_scope_is_not_allowed(
-    on: TestClient, seats: Store
-) -> None:
+def test_on_a_write_without_the_scope_is_not_allowed(on: TestClient, seats: Store) -> None:
     secret, _ = secret_for(seats, ADA, {"read"})
     answer = on.post("/v1/apply", json={}, headers=auth_header(secret))
     assert answer.status_code == 403
@@ -318,8 +310,12 @@ def test_on_a_dropped_role_demotes_the_key(
     assert on.delete("/v1/connectors/nope", headers=auth_header(secret)).status_code == 404
 
     _gate._body = {
-        "user_id": 17, "email": ADA, "name": "Ada", "role": "viewer",
-        "status": "active", "app": "sieve",
+        "user_id": 17,
+        "email": ADA,
+        "name": "Ada",
+        "role": "viewer",
+        "status": "active",
+        "app": "sieve",
     }
     auth._gate_cache.clear()
     forget_gate(on)
@@ -424,7 +420,9 @@ def test_on_a_replayed_write_does_not_run_twice(
 
 def test_on_a_body_over_the_cap_is_refused(on: TestClient) -> None:
     answer = on.post(
-        "/v1/apply", content=b"x" * (1024 * 1024 + 1), headers={**BOX, "content-type": "application/json"}
+        "/v1/apply",
+        content=b"x" * (1024 * 1024 + 1),
+        headers={**BOX, "content-type": "application/json"},
     )
     assert answer.status_code == 413
     assert answer.json()["error"]["code"] == "too_large"
@@ -514,9 +512,7 @@ def test_on_the_run_routes_are_the_ones_that_do_work(
     monkeypatch.setenv("AGENT_V1", "1")
     app = create_app(box)
     marked = {
-        route.path_format
-        for route in all_routes(app)
-        if getattr(route.endpoint, RUN_MARK, False)
+        route.path_format for route in all_routes(app) if getattr(route.endpoint, RUN_MARK, False)
     }
     assert marked == set(aio.RUN_ROUTES)
 
@@ -550,8 +546,12 @@ def test_on_a_members_telemetry_key_is_capped(
     """Only the owner reports outcomes: a member's key loses the scope."""
     secret, _ = secret_for(seats, ADA, {"read", "telemetry"})
     _gate._body = {
-        "user_id": 18, "email": ADA, "name": "Ada", "role": "member",
-        "status": "active", "app": "sieve",
+        "user_id": 18,
+        "email": ADA,
+        "name": "Ada",
+        "role": "member",
+        "status": "active",
+        "app": "sieve",
     }
     auth._gate_cache.clear()
     forget_gate(on)
@@ -598,4 +598,6 @@ def test_on_the_wrong_method_is_a_405_with_allow(on: TestClient) -> None:
 def test_off_a_v1_miss_is_sieves_own_404(off: TestClient) -> None:
     answer = off.get("/v1/no-such-route")
     assert answer.status_code == 404
-    assert answer.json() == {"error": {"code": "not_found", "message": "no /v1/no-such-route endpoint"}}
+    assert answer.json() == {
+        "error": {"code": "not_found", "message": "no /v1/no-such-route endpoint"}
+    }

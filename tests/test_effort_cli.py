@@ -22,7 +22,7 @@ SOL = "openai/gpt-5-6-sol"
 
 
 def test_score_takes_an_effort(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -37,7 +37,7 @@ def test_score_takes_an_effort(
 
 
 def test_check_warns_on_a_seat_with_no_effort_shipping_a_multi_effort_model(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
 ) -> None:
     store = Store(workspace.db_path)
     try:
@@ -54,7 +54,7 @@ def test_check_warns_on_a_seat_with_no_effort_shipping_a_multi_effort_model(
         store.close()
 
 
-def test_the_mcp_settings_tool_passes_effort_through(workspace: Config) -> None:  # noqa: F811
+def test_the_mcp_settings_tool_passes_effort_through(workspace: Config) -> None:
     assert "effort" in TOOLS["set_ship"]["schema"]
     bridge = Bridge.__new__(Bridge)
     bridge.app = create_app(workspace)

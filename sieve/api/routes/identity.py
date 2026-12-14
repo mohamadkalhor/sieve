@@ -9,7 +9,7 @@ a unit file.
 from __future__ import annotations
 
 import sqlite3
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Body, Depends, Header, Request
 
@@ -32,10 +32,10 @@ def _keys_dependency(
     """Minting and listing keys: `profiles:write` as ever, and with `AGENT_V1` on
     the kit's `keys` scope, which no write-only key holds."""
     gate = _keys_gate if aio.agent_v1() else _legacy_gate
-    return gate(request, authorization)
+    return cast(Token, gate(request, authorization))
 
 
-setattr(_keys_dependency, "__aio_scope__", "keys")
+setattr(_keys_dependency, "__aio_scope__", "keys")  # noqa: B010  (mypy refuses a new attribute on a function)
 Keys = Depends(_keys_dependency)
 
 
@@ -75,9 +75,7 @@ def get_me(request: Request, _: Read = None) -> Any:
 
 
 @router.get("/tokens")
-def get_tokens(
-    request: Request, token: Annotated[Token, Keys]
-) -> Any:
+def get_tokens(request: Request, token: Annotated[Token, Keys]) -> Any:
     owner_id = owner_of_request(request)
     if owner_id is None:
         return error(409, "no_identity", "nobody has signed in on this box yet")

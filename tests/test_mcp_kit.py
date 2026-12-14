@@ -48,7 +48,9 @@ OLD_TOOLS = {
 NEW_TOOLS = {"list_models", "leaderboard", "status", "list_runs", "export_config"}
 
 
-def rpc(client: TestClient, headers: dict[str, str], method: str, params: dict[str, Any] | None = None) -> Any:
+def rpc(
+    client: TestClient, headers: dict[str, str], method: str, params: dict[str, Any] | None = None
+) -> Any:
     answer = client.post(
         "/v1/mcp",
         headers=headers,
@@ -80,11 +82,14 @@ def test_parity_holds_with_the_kit_off_too(box: Config, seats: Store) -> None:
 def test_tools_list_has_every_old_name_and_the_new_reads(on: TestClient) -> None:
     listed = rpc(on, BOX, "tools/list")["tools"]
     names = {tool["name"] for tool in listed}
-    assert OLD_TOOLS <= names
-    assert NEW_TOOLS <= names
+    assert names >= OLD_TOOLS
+    assert names >= NEW_TOOLS
     assert names == OLD_TOOLS | NEW_TOOLS
     by_name = {tool["name"]: tool for tool in listed}
-    assert by_name["explain"]["x-aio-route"] == {"method": "GET", "path": "/v1/rankings/{profile}/explain"}
+    assert by_name["explain"]["x-aio-route"] == {
+        "method": "GET",
+        "path": "/v1/rankings/{profile}/explain",
+    }
     assert "_idempotency_key" in by_name["apply"]["inputSchema"]["required"]
 
 
@@ -180,6 +185,8 @@ def test_mcp_needs_a_key(on: TestClient) -> None:
 
 
 def test_off_the_path_is_sieves_own_404(off: TestClient) -> None:
-    answer = off.post("/v1/mcp", headers=BOX, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    answer = off.post(
+        "/v1/mcp", headers=BOX, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    )
     assert answer.status_code == 404
     assert answer.json() == {"error": {"code": "not_found", "message": "no /v1/mcp endpoint"}}

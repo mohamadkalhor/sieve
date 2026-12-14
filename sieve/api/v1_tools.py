@@ -35,10 +35,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, RootModel
 
-from sieve.api import aio
+from sieve.api import aio, v1_models
 from sieve.api.routes import v1 as routes_v1
-from sieve.api import v1_models
-from sieve.contracts import Leaderboard, Modality, Profile, Ranking
+from sieve.contracts import Leaderboard, Modality, Profile, Ranking, TelemetryEvent
 
 _REGISTRY: Any = None
 
@@ -172,7 +171,7 @@ class Runs(Shape):
 
 
 class Outcomes(Shape):
-    events: list[routes_v1.TelemetryEvent]
+    events: list[TelemetryEvent]
 
 
 def build() -> Any:

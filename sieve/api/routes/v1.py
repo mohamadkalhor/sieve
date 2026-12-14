@@ -1962,8 +1962,6 @@ def post_pull(
     token: Annotated[Token, Depends(require_scope("apply"))],
     force: bool = False,
 ) -> Any:
-    from sieve import plugins
-    from sieve.http import client as http_client
 
     cfg, store = config_of(request), store_of(request)
     source_cfg = cfg.sources.get(name)

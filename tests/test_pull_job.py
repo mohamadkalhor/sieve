@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import Mock
 
 import httpx
@@ -63,7 +63,11 @@ def _gate(monkeypatch: pytest.MonkeyPatch) -> Iterator[GateStub]:
     """
     auth._gate_cache.clear()
     fake = GateStub(
-        user_id=17, email="ada@example.test", name="Ada", role="owner", status="active",
+        user_id=17,
+        email="ada@example.test",
+        name="Ada",
+        role="owner",
+        status="active",
         app="sieve",
     )
     monkeypatch.setattr(httpx, "get", fake)
@@ -116,9 +120,7 @@ def stand_in(monkeypatch: pytest.MonkeyPatch, rows: int = 0) -> Mock:
         for i in range(rows)
     ]
     pull = Mock(return_value=PullResult(source=SOURCE, models=models, observations=observations))
-    monkeypatch.setattr(
-        "sieve.plugins.load", Mock(return_value=SimpleNamespace(pull=pull))
-    )
+    monkeypatch.setattr("sieve.plugins.load", Mock(return_value=SimpleNamespace(pull=pull)))
     return pull
 
 
@@ -149,6 +151,11 @@ def snapshots(store: Any) -> list[tuple[str, int]]:
 # --------------------------------------------------------------------------- #
 
 
+def _state(client: TestClient) -> Any:
+    """The app's state; a TestClient types its app as a bare ASGI callable."""
+    return cast(Any, client.app).state
+
+
 def test_off_the_pull_answers_as_it_always_did(
     off: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -161,7 +168,7 @@ def test_off_the_pull_answers_as_it_always_did(
     assert body["source"] == SOURCE
     assert body["added"] == 1
     assert len(body["job"]) == 12
-    store = off.app.state.store
+    store = _state(off).store
     assert len(snapshots(store)) == 1
 
 
@@ -170,7 +177,7 @@ def test_off_nothing_of_the_kit_is_mounted(off: TestClient) -> None:
     paths = [route.path for route in all_routes(off.app)]
     assert [path for path in paths if path.startswith("/v1/jobs")] == []
     assert off.get("/v1/jobs/whatever", headers=AUTH).status_code == 404
-    assert getattr(off.app.state, "aio_jobs", None) is None
+    assert getattr(_state(off), "aio_jobs", None) is None
 
 
 # --------------------------------------------------------------------------- #
@@ -197,7 +204,7 @@ def test_on_the_pull_is_a_job(on: TestClient, monkeypatch: pytest.MonkeyPatch) -
     assert result["added"] == 1
     assert result["warnings"] == []
     assert result["snapshot"] == v1_jobs.snapshot_id(SOURCE, submitted["id"])
-    store = on.app.state.store
+    store = _state(on).store
     assert snapshots(store) == [(result["snapshot"], 1)]
     # the observation is filed under that snapshot, and the decision names the
     # key that submitted the job -- the actor the route's own pull would file
@@ -207,9 +214,7 @@ def test_on_the_pull_is_a_job(on: TestClient, monkeypatch: pytest.MonkeyPatch) -
     assert [str(row["actor"]) for row in actor] == [NAME]
 
 
-def test_on_a_replayed_key_queues_one_job(
-    on: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_on_a_replayed_key_queues_one_job(on: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """§3.4: the second call with the same key is the first job, not a second."""
     stand_in(monkeypatch, rows=1)
     first = on.post(f"/v1/sources/{SOURCE}/pull", headers=keyed("pull-again"))
@@ -217,7 +222,7 @@ def test_on_a_replayed_key_queues_one_job(
     assert first.status_code == second.status_code == 202, second.text
     assert first.json()["job"]["id"] == second.json()["job"]["id"]
     assert len(settle(on, first.json()["job"]["id"])["result"]) > 0
-    store = on.app.state.store
+    store = _state(on).store
     assert len(snapshots(store)) == 1
 
 
@@ -231,8 +236,8 @@ def test_on_a_second_attempt_writes_one_snapshot(
     and `latest_snapshot` would have to pick between them.
     """
     stand_in(monkeypatch, rows=1)
-    store = on.app.state.store
-    handler = on.app.state.aio_jobs.kind(v1_jobs.PULL).handler
+    store = _state(on).store
+    handler = _state(on).aio_jobs.kind(v1_jobs.PULL).handler
     ctx = SimpleNamespace(
         job_id="job-retried", input={"source": SOURCE, "force": True}, failure=None
     )
@@ -261,7 +266,7 @@ def test_on_a_busy_store_fails_the_job_by_name(
     assert row["status"] == "failed", row
     assert row["error"]["code"] == "store_busy"
     assert str(row["error"]["message"]).strip()
-    assert snapshots(on.app.state.store) == []
+    assert snapshots(_state(on).store) == []
 
 
 def test_on_a_source_that_is_off_is_refused_before_the_job(

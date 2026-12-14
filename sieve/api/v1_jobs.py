@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from fastapi.responses import JSONResponse
 
@@ -88,16 +88,14 @@ def _pulled(
     """
     try:
         with store_lock(cfg):
-            return _pull_source(
-                cfg, store, name, source_cfg, actor, snapshot=sid, job=job_id
-            )
+            return _pull_source(cfg, store, name, source_cfg, actor, snapshot=sid, job=job_id)
     except StoreBusy as busy:
         raise _failed("store_busy", aio.store_busy_message(busy)) from busy
 
 
 def _failed(code: str, message: str) -> Exception:
     """The kit's `JobFailed`: the job ends `failed` with this code and sentence."""
-    return aio._kit().jobs.JobFailed(code, message)
+    return cast(Exception, aio._kit().jobs.JobFailed(code, message))
 
 
 def _refusal(answer: Any) -> Exception:
@@ -126,9 +124,7 @@ def handler(app: Any, jobs: Any) -> Callable[[Any], dict[str, Any]]:
         if source_cfg is None:
             raise _failed("not_found", f"no source {name!r}")
         if not source_cfg.enabled and not force:
-            raise _failed(
-                "source_disabled", f"source {name!r} is disabled; use force=true to pull"
-            )
+            raise _failed("source_disabled", f"source {name!r} is disabled; use force=true to pull")
         sid = snapshot_id(name, ctx.job_id)
         row = jobs.get(ctx.job_id)
         out = _pulled(cfg, store, name, source_cfg, _Actor(actor_of(row)), ctx.job_id, sid)
@@ -137,7 +133,7 @@ def handler(app: Any, jobs: Any) -> Callable[[Any], dict[str, Any]]:
             # row carries that same code and sentence rather than a handler error.
             raise _refusal(out)
         out["snapshot"] = sid
-        return out
+        return cast(dict[str, Any], out)
 
     return pull
 

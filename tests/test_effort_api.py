@@ -28,7 +28,7 @@ def rows(body: dict[str, Any]) -> list[dict[str, Any]]:
     return [r for key in ("models", "next", "blocked", "removed", "pool") for r in body[key]]
 
 
-def test_preview_scores_at_the_asked_effort(workspace: Config) -> None:  # noqa: F811
+def test_preview_scores_at_the_asked_effort(workspace: Config) -> None:
     with TestClient(create_app(workspace)) as client:
         plain = client.post("/v1/profiles/coder/preview", json={}).json()
         assert plain["effort"] is None
@@ -63,7 +63,7 @@ def test_preview_scores_at_the_asked_effort(workspace: Config) -> None:  # noqa:
 
 
 def test_effort_is_saved_logged_and_refused_on_a_media_seat(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
 ) -> None:
     with TestClient(create_app(workspace)) as client:
         put = client.put("/v1/profiles/coder/settings", json={"effort": "medium"}, headers=BOX)
@@ -104,7 +104,7 @@ def test_effort_is_saved_logged_and_refused_on_a_media_seat(
     assert loaded["coder"].effort == "medium"
 
 
-def test_seats_and_chains_carry_the_effort(workspace: Config) -> None:  # noqa: F811
+def test_seats_and_chains_carry_the_effort(workspace: Config) -> None:
     store = Store(workspace.db_path)
     try:
         store.put_chain(Chain(profile="coder", computed_at=datetime.now(UTC), primary=SOL))
@@ -122,7 +122,7 @@ def test_seats_and_chains_carry_the_effort(workspace: Config) -> None:  # noqa: 
         assert chain["effort"] == "high"
 
 
-def test_the_model_card_ladder(workspace: Config) -> None:  # noqa: F811
+def test_the_model_card_ladder(workspace: Config) -> None:
     with TestClient(create_app(workspace)) as client:
         bare = client.get("/v1/model-card", params={"id": SOL, "modality": "llm"}).json()
         ladder = bare["ladder"]

@@ -300,6 +300,11 @@ They are open bugs, not settings you can work around by configuring differently.
 recipes for adding a source, an axis or a target. Security policy is in
 [SECURITY.md](SECURITY.md).
 
+Before a deploy restarts the service, run `./.deploy-check` from the checkout.
+It installs the locked dependencies into a scratch environment, runs the tests
+on fixtures, and starts the app on a scratch store to check `/healthz`. It never
+touches the live data folder, and a non-zero exit means: do not restart.
+
 ## Licence
 
 MIT.

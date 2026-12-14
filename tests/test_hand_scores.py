@@ -26,7 +26,7 @@ def _serve_a_mystery(cfg: Config) -> None:
 
 
 def test_an_unknown_model_is_listed_scored_by_hand_and_then_ranks(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
 ) -> None:
     _serve_a_mystery(workspace)
     with TestClient(create_app(workspace)) as client:
@@ -89,7 +89,7 @@ def test_an_unknown_model_is_listed_scored_by_hand_and_then_ranks(
         assert last["models"][0]["id"] != "hand/" + MYSTERY
 
 
-def test_a_router_combo_is_not_a_model(workspace: Config) -> None:  # noqa: F811
+def test_a_router_combo_is_not_a_model(workspace: Config) -> None:
     store = Store(workspace.db_path)
     store.set_reachable(
         "second", [Reachable(inventory="second", local_id="sieve-coder", seen_at=datetime.now(UTC))]
@@ -100,7 +100,7 @@ def test_a_router_combo_is_not_a_model(workspace: Config) -> None:  # noqa: F811
 
 
 def test_an_unknown_model_can_be_linked_and_pinned_without_a_score(
-    workspace: Config,  # noqa: F811
+    workspace: Config,
 ) -> None:
     """Pinning needs a catalogue id; linking gives one and puts it in the pool."""
     _serve_a_mystery(workspace)
@@ -126,7 +126,7 @@ def test_an_unknown_model_can_be_linked_and_pinned_without_a_score(
         assert after["models"][0]["id"] == model_id and after["models"][0]["pinned"]
 
 
-def test_axis_values_give_the_scale_a_hand_score_is_on(workspace: Config) -> None:  # noqa: F811
+def test_axis_values_give_the_scale_a_hand_score_is_on(workspace: Config) -> None:
     with TestClient(create_app(workspace)) as client:
         pool = client.post("/v1/profiles/coder/preview", json={}).json()["pool"]
         some = pool[0]["id"]

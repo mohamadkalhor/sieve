@@ -42,11 +42,11 @@ SCHEMES = ("http", "https")
 DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
-class HostNotAllowed(ValueError):
+class HostNotAllowed(ValueError):  # noqa: N818  (public name, kept)
     """A base_url names a host the config does not allow for its kind."""
 
 
-class AddressRefused(ValueError):
+class AddressRefused(ValueError):  # noqa: N818  (public name, kept)
     """A name resolved to an address this box must not dial."""
 
 
@@ -86,7 +86,7 @@ def normalize_entry(entry: str) -> str:
     text = str(entry).strip()
     host, _, port = text.rpartition(":")
     if not host or not port.isdigit() or not 0 < int(port) < 65536:
-        raise ValueError(f"{text!r} is not a host:port, e.g. \"127.0.0.1:20128\"")
+        raise ValueError(f'{text!r} is not a host:port, e.g. "127.0.0.1:20128"')
     return f"{host.lower()}:{int(port)}"
 
 
