@@ -113,6 +113,8 @@ def test_a_read_tool_answers_what_its_route_answers(on: TestClient) -> None:
         got = by_tool["structuredContent"]
         for stamp in ("exported_at", "computed_at"):  # the moment it was asked
             got.pop(stamp, None), wanted.pop(stamp, None)
+        # live memory of the running unit moves between the two calls
+        got.pop("memory", None), wanted.pop("memory", None)
         assert got == wanted, name
 
 
