@@ -970,11 +970,16 @@ class Jobs:
             except BaseException:
                 self._db.execute("ROLLBACK")
                 raise
+            # Read the row while the lock still keeps every worker's claim out:
+            # read after it, a worker polling just then can claim the row first,
+            # and the 202 says "running" for a job that was only just queued.
+            row = self._db.execute(
+                f"SELECT * FROM {TABLE} WHERE id = ?", (job_id,)
+            ).fetchone()
         self._wake.set()
-        job = self.get(job_id)
-        if job is None:  # pragma: no cover -- the insert just committed
+        if row is None:  # pragma: no cover -- the insert just committed
             raise RuntimeError(f"{job_id} vanished between its insert and its read")
-        return job
+        return Job.of(row)
 
     def cancel(self, job_id: Any) -> Job | None:
         """Ask a job to stop: at once when queued, else ``cancel_requested``.
