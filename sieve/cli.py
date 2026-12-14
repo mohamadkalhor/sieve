@@ -358,7 +358,10 @@ def cmd_check(args: argparse.Namespace) -> int:
 
     for note in _seats_without_effort(store, profiles):
         _out(f"  warn: {note}")
-    problems += _axes_against_the_data(cfg, axes)
+    dead, paid_only = _axes_against_the_data(cfg, axes)
+    problems += dead
+    for note in paid_only:
+        _out(f"  warn: {note}")
     problems += _boards_that_produced_nothing(cfg)
     for note in _prices_that_disagree(cfg):
         _out(f"  note: {note}")
@@ -510,7 +513,7 @@ def _prices_that_disagree(cfg: Config) -> list[str]:
     return out
 
 
-def _axes_against_the_data(cfg: Config, axes: list[Any]) -> list[str]:
+def _axes_against_the_data(cfg: Config, axes: list[Any]) -> tuple[list[str], list[str]]:
     """An axis whose field nothing publishes is an error, not coverage 0.
 
     Four shipped axes named a per-category Elo the API does not publish --
@@ -522,15 +525,25 @@ def _axes_against_the_data(cfg: Config, axes: list[Any]) -> list[str]:
     Only modalities the store actually holds observations for are judged. On a
     fresh install nothing has been pulled, and an axis cannot be wrong about
     data that is not there yet.
+
+    The second list is warnings, not errors: a field only Artificial Analysis'
+    paid boards publish, read on a box that pulls the free lists. The name is
+    right, so it is not the misspelling this check is for; the axis keeps
+    whatever a paid pull stored before, and nothing new.
     """
+    from sieve.sources import aa_media
+
+    media = cfg.sources.get("aa_media")
+    free_media = media is not None and not aa_media.is_pro(media.options)
     store = Store(cfg.db_path)
     published: dict[str, set[str]] = {}
     for row in store.db.execute("SELECT DISTINCT modality, source, field FROM observations"):
         published.setdefault(row["modality"], set()).add(f"{row['source']}:{row['field']}")
     if not published:
-        return []
+        return [], []
 
     out: list[str] = []
+    paid_only: list[str] = []
     for axis in axes:
         known = published.get(axis.modality)
         if not known:
@@ -540,7 +553,17 @@ def _axes_against_the_data(cfg: Config, axes: list[Any]) -> list[str]:
             # a phase-2 field is declared before its source exists, on purpose
             if getattr(field, "phase", 1) > 1 or field.source == COST_SOURCE:
                 continue
-            if key not in known:
+            if key not in known and (
+                free_media
+                and field.source == "aa_media"
+                and field.field not in aa_media.FREE_FIELDS
+            ):
+                paid_only.append(
+                    f"axis {axis.name!r} ({axis.modality}) reads {key!r}, which only "
+                    'Artificial Analysis\' paid boards publish; with tier = "pro" unset it '
+                    "gets no new scores"
+                )
+            elif key not in known:
                 near = sorted(k for k in known if k.split(":", 1)[0] == field.source)[:3]
                 out.append(
                     f"axis {axis.name!r} ({axis.modality}) reads {key!r}, which "
@@ -548,7 +571,7 @@ def _axes_against_the_data(cfg: Config, axes: list[Any]) -> list[str]:
                     f"coverage 0 for ever. Nearest fields it does publish: "
                     f"{', '.join(near) or 'none'}"
                 )
-    return out
+    return out, paid_only
 
 
 def cmd_score(args: argparse.Namespace) -> int:

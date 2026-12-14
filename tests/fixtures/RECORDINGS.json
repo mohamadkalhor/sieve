@@ -1,17 +1,11 @@
 {
- "aa_music_wrong_board_2026_09_21/artificialanalysis_ai_api_v2_data_media_image_editing__include_categories_true.json": {
+ "aa_music_wrong_board_2026_09_21/artificialanalysis_ai_api_v2_media_image_editing_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/image-editing before that path was retired",
   "params": "include_categories=true",
   "recorded": "2026-09-21",
   "rows_kept": 40,
   "rows_published": 76,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/image-editing"
- },
- "aa_music_wrong_board_2026_09_21/artificialanalysis_ai_api_v2_data_media_text_to_image__include_categories_true.json": {
-  "params": "include_categories=true",
-  "recorded": "2026-09-21",
-  "rows_kept": 40,
-  "rows_published": 160,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/text-to-image"
+  "url": "https://artificialanalysis.ai/api/v2/media/image-editing/models"
  },
  "aa_music_wrong_board_2026_09_21/artificialanalysis_ai_api_v2_media_music_instrumental_models_free.json": {
   "params": null,
@@ -26,6 +20,14 @@
   "rows_kept": 40,
   "rows_published": 160,
   "url": "https://artificialanalysis.ai/api/v2/media/music/with-vocals/models/free"
+ },
+ "aa_music_wrong_board_2026_09_21/artificialanalysis_ai_api_v2_media_text_to_image_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/text-to-image before that path was retired",
+  "params": "include_categories=true",
+  "recorded": "2026-09-21",
+  "rows_kept": 40,
+  "rows_published": 160,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-image/models"
  },
  "api_deepinfra_com_models_list.json": {
   "params": null,
@@ -42,40 +44,37 @@
   "rows_published": 644,
   "url": "https://artificialanalysis.ai/api/v2/language/models/free"
  },
- "artificialanalysis_ai_api_v2_data_media_image_editing__include_categories_true.json": {
+ "artificialanalysis_ai_api_v2_media_image_editing_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/image-editing before that path was retired; the current paid board has the same rows and names samples `samples`",
   "params": "include_categories=true",
   "recorded": "2026-09-08",
   "rows_kept": 40,
   "rows_published": 74,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/image-editing"
+  "url": "https://artificialanalysis.ai/api/v2/media/image-editing/models"
  },
- "artificialanalysis_ai_api_v2_data_media_image_to_video__include_categories_true.json": {
+ "artificialanalysis_ai_api_v2_media_image_editing_models_free.json": {
+  "derived_from": "artificialanalysis_ai_api_v2_media_image_editing_models__include_categories_true.json",
+  "note": "cut down from the paid recording to the free list's fields (id, name, slug, model_creator, elo, ci_95); not a recording",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 74,
+  "url": "https://artificialanalysis.ai/api/v2/media/image-editing/models/free"
+ },
+ "artificialanalysis_ai_api_v2_media_image_to_video_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/image-to-video before that path was retired; the current paid board has the same rows and names samples `samples`",
   "params": "include_categories=true",
   "recorded": "2026-09-08",
   "rows_kept": 40,
   "rows_published": 75,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/image-to-video"
+  "url": "https://artificialanalysis.ai/api/v2/media/image-to-video/models"
  },
- "artificialanalysis_ai_api_v2_data_media_text_to_image__include_categories_true.json": {
-  "params": "include_categories=true",
+ "artificialanalysis_ai_api_v2_media_image_to_video_models_free.json": {
+  "derived_from": "artificialanalysis_ai_api_v2_media_image_to_video_models__include_categories_true.json",
+  "note": "cut down from the paid recording to the free list's fields (id, name, slug, model_creator, elo, ci_95); not a recording",
   "recorded": "2026-09-08",
   "rows_kept": 40,
-  "rows_published": 157,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/text-to-image"
- },
- "artificialanalysis_ai_api_v2_data_media_text_to_speech__include_categories_true.json": {
-  "params": "include_categories=true",
-  "recorded": "2026-09-08",
-  "rows_kept": 40,
-  "rows_published": 95,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/text-to-speech"
- },
- "artificialanalysis_ai_api_v2_data_media_text_to_video__include_categories_true.json": {
-  "params": "include_categories=true",
-  "recorded": "2026-09-08",
-  "rows_kept": 40,
-  "rows_published": 81,
-  "url": "https://artificialanalysis.ai/api/v2/data/media/text-to-video"
+  "rows_published": 75,
+  "url": "https://artificialanalysis.ai/api/v2/media/image-to-video/models/free"
  },
  "artificialanalysis_ai_api_v2_media_music_instrumental_models_free.json": {
   "params": null,
@@ -104,6 +103,54 @@
   "rows_kept": 67,
   "rows_published": 67,
   "url": "https://artificialanalysis.ai/api/v2/media/speech-to-text/models/free"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_image_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/text-to-image before that path was retired; the current paid board has the same rows and names samples `samples`",
+  "params": "include_categories=true",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 157,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-image/models"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_image_models_free.json": {
+  "derived_from": "artificialanalysis_ai_api_v2_media_text_to_image_models__include_categories_true.json",
+  "note": "cut down from the paid recording to the free list's fields (id, name, slug, model_creator, elo, ci_95); not a recording",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 157,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-image/models/free"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_speech_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/text-to-speech before that path was retired; the current paid board has the same rows and names samples `samples`",
+  "params": "include_categories=true",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 95,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-speech/models"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_speech_models_free.json": {
+  "derived_from": "artificialanalysis_ai_api_v2_media_text_to_speech_models__include_categories_true.json",
+  "note": "cut down from the paid recording to the free list's fields (id, name, slug, model_creator, elo, ci_95); not a recording",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 95,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-speech/models/free"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_video_models__include_categories_true.json": {
+  "note": "recorded from /api/v2/data/media/text-to-video before that path was retired; the current paid board has the same rows and names samples `samples`",
+  "params": "include_categories=true",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 81,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-video/models"
+ },
+ "artificialanalysis_ai_api_v2_media_text_to_video_models_free.json": {
+  "derived_from": "artificialanalysis_ai_api_v2_media_text_to_video_models__include_categories_true.json",
+  "note": "cut down from the paid recording to the free list's fields (id, name, slug, model_creator, elo, ci_95); not a recording",
+  "recorded": "2026-09-08",
+  "rows_kept": 40,
+  "rows_published": 81,
+  "url": "https://artificialanalysis.ai/api/v2/media/text-to-video/models/free"
  },
  "artificialanalysis_ai_image_leaderboard_editing.json": {
   "params": null,

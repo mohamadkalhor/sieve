@@ -35,6 +35,9 @@ modalities = ["llm"]
 [sources.aa_media]
 enabled = true
 key_env = "ARTIFICIAL_ANALYSIS_API_KEY"
+# The five arenas come from the free lists: the overall Elo and its interval.
+# A paid key can read the full boards (categories, sample counts, prices):
+# tier = "pro"
 modalities = [
   "text-to-image",
   "image-editing",

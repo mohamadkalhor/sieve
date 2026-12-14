@@ -48,9 +48,16 @@ for (const path of SCREENS) {
     await expect(page.getByRole('navigation', { name: 'Sections' })).toBeVisible();
     await expect(page.locator('main.stage')).toBeVisible();
 
-    // the palette is part of the shell, not of any screen
-    await page.keyboard.press('Control+k');
-    await expect(page.getByRole('dialog')).toBeVisible();
+    // the palette is part of the shell, not of any screen. The shell above is
+    // prerendered HTML, so it is visible before the app has hydrated and its
+    // one key handler exists -- and `/seats` then moves itself on to a seat. A
+    // key pressed in between is lost, so press until the palette is open, and
+    // never press again once it is (a second Ctrl+K would close it).
+    const dialog = page.getByRole('dialog');
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await page.keyboard.press('Control+k');
+      await expect(dialog).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await page.keyboard.press('Escape');
 
     expect(thrown, `${path} threw`).toEqual([]);
