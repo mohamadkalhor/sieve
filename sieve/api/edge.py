@@ -127,8 +127,29 @@ class EdgeAuthMiddleware:
         await self.app(scope, receive, send)
 
 
+#: Review L8. Everything the web app loads comes from this origin: no third
+#: party script, style, font or frame, and no plugin. `'unsafe-inline'` stays on
+#: scripts and styles only because the static build boots from one inline
+#: script and Svelte sets inline styles; a hash-based policy needs SvelteKit's
+#: own `kit.csp` and a browser run to prove it, and is the next step.
+CONTENT_SECURITY_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'",
+    )
+)
+
+
 class SecurityHeadersMiddleware:
-    """Three headers on every response, edge or not.
+    """Four headers on every response, edge or not.
 
     These cost nothing, help a browser that ever renders this API's JSON or
     the SPA shell directly, and do not depend on anything the route decided,
@@ -139,6 +160,7 @@ class SecurityHeadersMiddleware:
         (b"x-content-type-options", b"nosniff"),
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
         (b"x-frame-options", b"SAMEORIGIN"),
+        (b"content-security-policy", CONTENT_SECURITY_POLICY.encode()),
     )
 
     def __init__(self, app: ASGIApp) -> None:

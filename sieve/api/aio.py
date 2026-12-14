@@ -647,8 +647,15 @@ def submit(
     §3.4's seam included: the idempotency row names the job inside the insert's
     own transaction, so a replay answers this job and never queues a second.
     """
+    from agentkit.jobs import QUEUED
+
     store = jobs_for(request.app)
     claim = getattr(request.state, "idem", None)
+    # The 202 says what this call did: it queued the job. The kit's own
+    # `submitted()` re-reads the row after waking the pool, so a worker that
+    # claims it in between makes the 202 say "running" -- or "succeeded" -- for
+    # a job the caller has not polled once. The poll URL is where the job's
+    # state lives; the 202 is the receipt.
     job = store.submit(
         principal,
         kind,
@@ -657,7 +664,7 @@ def submit(
             None if claim is None else (lambda job_id: claim.set_job(job_id, db=store.connection))
         ),
     )
-    return cast(dict[str, Any], job.submitted())
+    return {"job": {"id": job.id, "status": QUEUED, "poll": job.poll}}
 
 
 def submit_pull(request: Request, source: str, *, force: bool = False) -> JSONResponse:

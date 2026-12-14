@@ -354,6 +354,9 @@ def test_security_headers_are_on_every_response_including_the_401(
         assert got.headers["x-content-type-options"] == "nosniff"
         assert got.headers["x-frame-options"] == "SAMEORIGIN"
         assert got.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+        policy = got.headers["content-security-policy"]
+        assert "default-src 'self'" in policy
+        assert "object-src 'none'" in policy
 
 
 def test_csrf_belt_refuses_cross_site_and_foreign_origin(monkeypatch: pytest.MonkeyPatch) -> None:

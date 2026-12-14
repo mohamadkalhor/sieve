@@ -32,8 +32,8 @@ import sys
 import threading
 import traceback
 import uuid
-from collections.abc import Iterable
-from contextlib import redirect_stdout
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -582,6 +582,44 @@ def _ship_profiles(cfg: Config, store: Store, actor: str) -> Outcome:
     return Outcome(summary)
 
 
+def prune_runs(store: Store, days: int, *, dry_run: bool = False) -> int:
+    """Drop finished runs older than `days`, and their log files."""
+    cutoff = _iso(now() - timedelta(days=days))
+    rows = store.db.execute(
+        "SELECT id, log_path FROM runs WHERE finished IS NOT NULL AND started < ?", (cutoff,)
+    ).fetchall()
+    if dry_run or not rows:
+        return len(rows)
+    for row in rows:
+        if row["log_path"]:
+            Path(row["log_path"]).unlink(missing_ok=True)
+    with store.tx() as db:
+        db.executemany("DELETE FROM runs WHERE id=?", [(row["id"],) for row in rows])
+    return len(rows)
+
+
+def prune(cfg: Config, store: Store, *, dry_run: bool = False) -> Outcome:
+    """Retention (review M3): trim history to `[store]`'s limits, inside sieve.
+
+    The store used to grow without end, and the only trimming was a script on
+    the server deleting from outside the app, which collided with the
+    scheduler. Pruning here goes through the store's own write lock, one short
+    batch at a time.
+    """
+    kept = cfg.store
+    try:
+        removed = store.prune(
+            history_days=kept.history_days, ranking_days=kept.ranking_days, dry_run=dry_run
+        )
+        removed["runs"] = prune_runs(store, kept.run_log_days, dry_run=dry_run)
+        removed["telemetry"] = 0 if dry_run else store.prune_telemetry()
+    except Exception as error:  # a failed prune must not hide the rest of the run
+        return Outcome("not pruned", f"{type(error).__name__}: {error}")
+    verb = "would remove" if dry_run else "removed"
+    counts = ", ".join(f"{n:,} {table}" for table, n in removed.items() if n)
+    return Outcome(f"{verb} {counts}" if counts else "nothing old enough to remove")
+
+
 def execute(cfg: Config, store: Store, step: str, *, actor: str, config_path: str) -> Outcome:
     """Run one step (or `full`) here, on this thread, printing to stdout."""
     if step == "full":
@@ -594,6 +632,12 @@ def execute(cfg: Config, store: Store, step: str, *, actor: str, config_path: st
             if outcome.error:
                 errors.append(f"{one}: {outcome.error}")
             print(outcome.summary)
+        print("--- prune ---")
+        pruned = prune(cfg, store)
+        print(pruned.summary)
+        parts.append(f"prune: {pruned.summary}")
+        if pruned.error:
+            errors.append(f"prune: {pruned.error}")
         return Outcome(" · ".join(parts), "; ".join(errors) or None)
     # A pull and a harvest change what a ranking would read. A pull writes a
     # new snapshot and so is a new cache key anyway; a harvest changes rows
@@ -693,7 +737,7 @@ class Runner:
             handle.write(header)
             handle.flush()
             try:
-                with redirect_stdout(_Tee(handle, mirror)):
+                with _run_output(_Tee(handle, mirror)):
                     outcome = execute(
                         self.cfg,
                         self.store,
@@ -732,6 +776,55 @@ class Runner:
         run = self._open(step, requested_by, run_id)
         outcome = self._work(run, mirror=sys.stdout)
         return run, outcome
+
+
+class _ThreadStdout:
+    """`sys.stdout` that sends each thread's writes where that thread asked.
+
+    A run used to swap `sys.stdout` for the whole process, so anything another
+    thread printed while a run was going (a request handler, the scheduler)
+    landed in that run's log (review L1). This routes by thread instead: the
+    run's own thread writes to its log, every other thread to the real stdout.
+    """
+
+    def __init__(self, fallback: TextIO) -> None:
+        self.fallback = fallback
+        self.local = threading.local()
+
+    def _target(self) -> TextIO:
+        target: TextIO | None = getattr(self.local, "target", None)
+        return target if target is not None else self.fallback
+
+    def write(self, text: str) -> int:
+        return self._target().write(text)
+
+    def flush(self) -> None:
+        self._target().flush()
+
+    def isatty(self) -> bool:
+        return self._target().isatty()
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._target(), name)
+
+
+_router_guard = threading.Lock()
+
+
+@contextmanager
+def _run_output(target: Any) -> Iterator[None]:
+    """Send this thread's prints to `target` for the length of the block."""
+    with _router_guard:
+        router = sys.stdout
+        if not isinstance(router, _ThreadStdout):
+            router = _ThreadStdout(sys.stdout)
+            sys.stdout = router
+    previous = getattr(router.local, "target", None)
+    router.local.target = target
+    try:
+        yield
+    finally:
+        router.local.target = previous
 
 
 class _Tee:
