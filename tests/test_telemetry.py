@@ -250,3 +250,61 @@ def test_a_local_id_is_resolved_to_the_model_it_serves(workspace: Config) -> Non
         )
     stored = {event.model for event in Store(workspace.db_path).telemetry()}
     assert canonical in stored, f"{local} should have resolved to {canonical}, got {stored}"
+
+
+def test_a_model_that_only_fails_cannot_lead_its_seat(workspace: Config) -> None:
+    """Review M2: a model answering 403 to every call was still a seat's first pick."""
+    app = create_app(workspace)
+    with TestClient(app) as client:
+        before = client.get("/v1/rankings/cheap_bulk?refresh=1").json()
+        ranked = [r["model_id"] for r in before["ranks"] if r["position"] > 0]
+        assert len(ranked) >= 2, "the recording must rank at least two models"
+        leader = ranked[0]
+
+        now = datetime.now(UTC)
+        body = [
+            {
+                "model": leader,
+                "ok": False,
+                "status": 403,
+                "at": (now - timedelta(minutes=15 * i)).isoformat(),
+            }
+            for i in range(3)
+        ]
+        posted = client.post("/v1/telemetry", json=body, headers={"authorization": "Bearer s3cret"})
+        assert posted.status_code == 200
+
+        after = client.get("/v1/rankings/cheap_bulk?refresh=1").json()
+        first = next(r for r in after["ranks"] if r["position"] == 1)
+        assert first["model_id"] != leader
+        row = next(r for r in after["ranks"] if r["model_id"] == leader)
+        assert row["health"] == 0.0
+
+
+def test_each_sender_keeps_its_own_mark(workspace: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review M8: the feed resumed from the probe's newest row and skipped real calls.
+
+    Every row now carries the name of the token that sent it, and `/v1/status`
+    gives the newest row per sender, so the feed resumes from its own.
+    """
+    monkeypatch.setenv(
+        "SIEVE_TOKENS", "feeder:telemetry:feed-secret;prober:telemetry:probe-secret;ops:read:r"
+    )
+    app = create_app(workspace)
+    now = datetime.now(UTC)
+    feed_at = (now - timedelta(hours=2)).isoformat()
+    probe_at = (now - timedelta(minutes=5)).isoformat()
+    with TestClient(app) as client:
+        for secret, at in (("feed-secret", feed_at), ("probe-secret", probe_at)):
+            posted = client.post(
+                "/v1/telemetry",
+                json=[{"model": "openai/gpt-5-6-terra", "ok": True, "status": 200, "at": at}],
+                headers={"authorization": f"Bearer {secret}"},
+            )
+            assert posted.status_code == 200
+        status = client.get("/v1/status", headers={"authorization": "Bearer r"}).json()
+    marks = status["telemetry_marks"]
+    assert set(marks) == {"feeder", "prober"}
+    assert marks["feeder"] < marks["prober"]
+    assert datetime.fromisoformat(marks["feeder"]) == datetime.fromisoformat(feed_at)
+    assert status["telemetry_at"] == marks["prober"]

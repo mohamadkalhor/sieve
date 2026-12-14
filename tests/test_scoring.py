@@ -609,3 +609,31 @@ def test_a_model_known_only_for_its_price_neither_prunes_nor_is_pruned() -> None
     }
     order = rank_order(weigh(profile, rows))
     assert order == ["flagship", "cheap_unknown"]
+
+
+def test_a_refused_model_is_at_zero_until_a_call_gets_through() -> None:
+    """The gateway's 401/403 says it will not serve the model now (review M2)."""
+    refused = [TelemetryEvent(model="a/b", ok=False, status=403, at=NOW)]
+    assert health(refused, NOW)["a/b"] == 0.0
+
+    mostly_good = [
+        *_events("a/b", ok=9),
+        TelemetryEvent(model="a/b", ok=False, status=403, at=NOW + timedelta(seconds=1)),
+    ]
+    assert health(mostly_good, NOW + timedelta(seconds=1))["a/b"] == 0.0
+
+    recovered = [
+        *refused,
+        TelemetryEvent(model="a/b", ok=True, status=200, at=NOW + timedelta(minutes=1)),
+    ]
+    assert health(recovered, NOW + timedelta(minutes=1))["a/b"] == pytest.approx(0.5)
+
+
+def test_health_is_read_under_every_name_a_model_is_called_by() -> None:
+    """Failures filed under the gateway id still count against the model id."""
+    from sieve.scoring.health import health_of
+
+    scores = {"deepseek/v4": 1.0, "ocg/deepseek-v4": 0.0}
+    assert health_of(scores, "deepseek/v4", ["ocg/deepseek-v4"]) == 0.0
+    assert health_of(scores, "deepseek/v4", []) == 1.0
+    assert health_of({}, "x/y", ["gw/x-y"]) == 1.0

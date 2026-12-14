@@ -10,7 +10,7 @@ One command does all of it.
 sieve run
 ```
 
-That is what the timer calls, and it is the whole loop:
+That is what the schedule runs (as the `full` step), and it is the whole loop:
 
 ```
   pull every enabled source
@@ -54,29 +54,34 @@ Start with one profile you do not mind being wrong about, watch a few runs of
 
 ## Turning it on
 
+The loop runs inside `sieve.service` on a schedule kept in the database. There is
+no timer to install: the one that used to run it (`sieve-run.timer`) is gone,
+and installing it next to the service would run the loop twice.
+
+Set the schedule from the status box on any page, or with the API:
+
 ```bash
-sudo cp deploy/sieve-run.service deploy/sieve-run.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now sieve-run.timer
+curl -X PUT http://localhost:8111/v1/schedules/full \
+  -H "authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"mode": "daily", "at_time": "04:30"}'
 ```
 
 Check it:
 
 ```bash
-systemctl list-timers sieve-run.timer     # when it next fires
-journalctl -u sieve-run.service -n 50     # what the last run did
+curl -s http://localhost:8111/v1/status -H "authorization: Bearer $TOKEN" | jq '.schedules, .runs, .alerts'
 sieve decisions --limit 20                 # ...and why
 ```
 
+`alerts` names a source that has not refreshed for three days or has failed
+three pulls in a row, and a schedule whose last three runs failed.
+
 ## Turning it off
 
-```bash
-sudo systemctl disable --now sieve-run.timer
-```
-
-Nothing else has to be undone. The store is a file, the last chains stay where
-they were written, and your gateway keeps routing exactly as it was — Sieve
-writes a chain and then gets out of the way.
+Set the schedule's mode to `off` the same way. Nothing else has to be undone.
+The store is a file, the last chains stay where they were written, and your
+gateway keeps routing exactly as it was — Sieve writes a chain and then gets out
+of the way.
 
 To stop only the *shipping* while keeping the measurement, set `auto_apply:
 false` on every profile instead. The loop keeps running and keeps a record; it
@@ -84,31 +89,18 @@ just stops changing anything.
 
 ## The rate limit arithmetic
 
-Artificial Analysis allows **1,000 requests a day** on the free tier and
+Artificial Analysis' free list allows **100 requests a day** per key and
 publishes `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset`
 on every response.
 
-One `sieve run` makes **six** AA requests:
+One `full` run makes about **seven** AA requests: the LLM list (one page, two
+if it ever passes 200 models; `aa_llm` stops at ten) and one request per media
+board.
 
-| endpoint | requests |
-| --- | --- |
-| `/data/llms/models` | 1 |
-| `/data/media/text-to-image` | 1 |
-| `/data/media/image-editing` | 1 |
-| `/data/media/text-to-video` | 1 |
-| `/data/media/image-to-video` | 1 |
-| `/data/media/text-to-speech` | 1 |
-| **total per run** | **6** |
-
-Hourly, that is `6 × 24 = 144` a day — about **14%** of the budget, leaving room
-for manual runs, retries and the free-tier endpoints if you enable them (four
-more per run, so `10 × 24 = 240`, still under a quarter).
-
-Do not raise the frequency without redoing this. At every 15 minutes it is 576 a
-day, and a second machine sharing the key puts you over: **the limit is per key,
-not per host.** `RandomizedDelaySec=180` in the timer spreads a fleet across
-three minutes so they do not all ask at the same second, but it does not change
-the total.
+The schedule is **daily**, so that is about 7 of the 100, leaving room for
+manual runs and retries. Hourly would be `7 × 24 = 168`, over the limit, and a
+second machine sharing the key adds its own: **the limit is per key, not per
+host.** Redo this before making the schedule more frequent.
 
 OpenRouter and fal need no key and are not counted here.
 
@@ -118,7 +110,7 @@ The HTTP client reads `X-RateLimit-Reset` and, on a throttled response, **waits
 until that moment** rather than retrying immediately — three fast retries before
 the reset are three more refusals charged against the same budget. The wait is
 capped at 120 seconds: a reset an hour away should fail the run and let the next
-timer pick it up, not hold a systemd job open for an hour.
+scheduled run pick it up, not hold the loop's only slot for an hour.
 
 `sieve pull` prints the remaining budget after every source, and `/v1/sources`
 carries it, so you can see the headroom without waiting to be cut off.
@@ -142,11 +134,11 @@ An agent can hold that open and react to a switch the moment it is decided,
 rather than polling `/v1/recommend`.
 
 **One honest limit:** the bus is in-process. Events are published by the API,
-so a `sieve run` from a *timer* is a different process and its events do not
-appear on a server's stream. What the timer does is still visible — every run
+so a `sieve run` from a shell is a different process and its events do not
+appear on a server's stream. What it does is still visible — every run
 writes decision rows, and `/v1/decisions` serves them — but the live stream
-covers work done through the API. Watch `journalctl -u sieve-run.service` for
-the timer's own account of itself.
+covers work done through the API. Each run's own log is linked from its row in
+`/v1/runs`.
 
 ## When a source is down
 
@@ -159,17 +151,17 @@ What you get instead:
 
 - the failure is named on stdout and in the journal,
 - the run still ranks every profile and writes every decision,
-- and it **exits non-zero**, so `systemctl` shows the unit as failed and any
-  monitor watching it fires.
+- the run row is marked failed, and after three failed pulls in a row the
+  source shows in `/v1/status` under `alerts`.
 
-A timer that can never fail is a timer nobody checks.
+A loop that can never fail is a loop nobody checks.
 
 ## Reading a run
 
 ```
 cheap_bulk: switch: alibaba/qwen3-8-flash-next takes primary, no incumbent  [schedule]
 quick_chat: switch: alibaba/qwen3-8-flash-next takes primary, no incumbent  [schedule]
-out: wrote /opt/sieve/out/cheap_bulk.json, /opt/sieve/out/chains.csv
+out: wrote /srv/sieve/out/cheap_bulk.json, /srv/sieve/out/chains.csv
 held (no auto_apply): quick_chat
 run: 2 ranked, 2 decided, 1 shipped, 0.2s
 ```

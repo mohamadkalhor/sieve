@@ -1096,13 +1096,14 @@ class Store:
     # telemetry (append-only, pruned)
     # ------------------------------------------------------------------ #
 
-    def add_telemetry(self, events: Iterable[TelemetryEvent]) -> int:
+    def add_telemetry(self, events: Iterable[TelemetryEvent], origin: str | None = None) -> int:
+        """Store call outcomes; `origin` names who sent them (a token's name)."""
         added = 0
         with self.tx() as db:
             for e in events:
                 db.execute(
                     "INSERT INTO telemetry (model, profile, ok, status, latency_ms,"
-                    " tokens_in, tokens_out, at) VALUES (?,?,?,?,?,?,?,?)",
+                    " tokens_in, tokens_out, at, origin) VALUES (?,?,?,?,?,?,?,?,?)",
                     (
                         e.model,
                         e.profile,
@@ -1112,10 +1113,18 @@ class Store:
                         e.tokens_in,
                         e.tokens_out,
                         _iso(e.at),
+                        origin,
                     ),
                 )
                 added += 1
         return added
+
+    def telemetry_marks(self) -> dict[str, str]:
+        """The newest telemetry time per sender, so a sender can resume from its own."""
+        rows = self.db.execute(
+            "SELECT origin, MAX(at) AS last FROM telemetry WHERE origin IS NOT NULL GROUP BY origin"
+        )
+        return {r["origin"]: r["last"] for r in rows}
 
     def telemetry(self, since: datetime | None = None) -> list[TelemetryEvent]:
         sql = "SELECT * FROM telemetry"
