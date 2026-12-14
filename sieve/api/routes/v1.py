@@ -1839,6 +1839,7 @@ def get_status(request: Request, sections: str | None = None, _: Read = None) ->
     # empty state used to say "nothing has reported a call yet" over a store
     # holding four thousand calls, because none of them were from the last day.
     calls = store.db.execute("SELECT COUNT(*) AS n, MAX(at) AS last FROM telemetry").fetchone()
+    from sieve import alerts as alerts_module
     from sieve import runs as runs_module
     from sieve.api.auth import gate_identity
 
@@ -1878,6 +1879,8 @@ def get_status(request: Request, sections: str | None = None, _: Read = None) ->
         "reachable": counted["reachable"],
         "unscored": counted["unscored"],
         "telemetry_at": calls["last"],
+        "sources": alerts_module.sources_block(cfg, store),
+        "alerts": alerts_module.alerts(cfg, store),
         "user": (
             {
                 "name": signed_in.name,
@@ -2018,7 +2021,14 @@ def _pull_source(
         return error(501, "not_built", str(exc))
     job = job or uuid.uuid4().hex[:12]
     retryable = snapshot is not None  # a job's derived id: an attempt may repeat
-    result = source.pull(source_cfg, http_client())
+    from sieve.alerts import pull_error
+
+    try:
+        result = source.pull(source_cfg, http_client())
+    except Exception as exc:
+        store.record_pull(name, ok=False, error=f"{type(exc).__name__}: {exc}")
+        raise
+    store.record_pull(name, ok=result.ok, error=pull_error(result))
     snapshot = store.new_snapshot(source_rows=len(result.observations), sid=snapshot)
     store.upsert_models(result.models)
     added = store.add_observations(result.observations, snapshot=snapshot, replace=retryable)

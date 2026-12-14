@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from sieve import plugins
+from sieve.alerts import pull_error
 from sieve.catalog.aliases import load_aliases
 from sieve.catalog.effort import EFFORT_ORDER
 from sieve.catalog.registry import merge_pull
@@ -141,8 +142,16 @@ def _pull_now(cfg: Config, args: argparse.Namespace) -> int:
         # under SIEVE_FIXTURES=1.
         if getattr(source, "needs_key", False) and not source_cfg.key() and not fixtures_enabled():
             _out(f"{name}: needs {source_cfg.key_env}; skipped")
+            # An enabled source with no key is a source whose scores stop
+            # moving, so it counts against the source even though the run goes on.
+            store.record_pull(name, ok=False, error=f"needs {source_cfg.key_env}")
             continue
-        result = source.pull(source_cfg, http)
+        try:
+            result = source.pull(source_cfg, http)
+        except Exception as exc:
+            store.record_pull(name, ok=False, error=f"{type(exc).__name__}: {exc}")
+            raise
+        store.record_pull(name, ok=result.ok, error=pull_error(result))
         if not result.ok:
             # the endpoint could not be read. Not the same as an endpoint that
             # published nothing new, which is an ordinary quiet hour.

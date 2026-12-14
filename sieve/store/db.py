@@ -935,6 +935,35 @@ class Store:
         row = self.db.execute("SELECT at FROM snapshots ORDER BY at DESC LIMIT 1").fetchone()
         return _dt(row["at"]) if row else None
 
+    def record_pull(self, source: str, ok: bool, error: str | None = None) -> None:
+        """Note how one pull of `source` went, so a source that keeps failing shows.
+
+        A good pull clears the run of failures; a bad one adds to it and keeps
+        the last good time where it was, which is the time the scores are from.
+        """
+        at = _iso(now())
+        with self.tx() as db:
+            if ok:
+                db.execute(
+                    "INSERT INTO source_pulls (source, last_ok_at, failures_in_row)"
+                    " VALUES (?, ?, 0) ON CONFLICT(source) DO UPDATE SET"
+                    " last_ok_at=excluded.last_ok_at, failures_in_row=0",
+                    (source, at),
+                )
+            else:
+                db.execute(
+                    "INSERT INTO source_pulls (source, last_failed_at, last_error, failures_in_row)"
+                    " VALUES (?, ?, ?, 1) ON CONFLICT(source) DO UPDATE SET"
+                    " last_failed_at=excluded.last_failed_at, last_error=excluded.last_error,"
+                    " failures_in_row=source_pulls.failures_in_row + 1",
+                    (source, at, (error or "could not be read")[:300]),
+                )
+
+    def source_pulls(self) -> list[dict[str, Any]]:
+        """Every source's pull record, by name."""
+        rows = self.db.execute("SELECT * FROM source_pulls ORDER BY source").fetchall()
+        return [dict(row) for row in rows]
+
     def put_ranking(self, ranking: Ranking, owner_id: str | None = None) -> None:
         with self.tx() as db:
             db.execute(

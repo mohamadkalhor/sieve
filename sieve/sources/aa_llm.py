@@ -1,7 +1,13 @@
 """Artificial Analysis — language models.
 
-`GET https://artificialanalysis.ai/api/v2/data/llms/models` with `x-api-key`.
-Free, 1 000 requests a day.
+`GET https://artificialanalysis.ai/api/v2/language/models/free` with `x-api-key`,
+a page at a time. Any key may read it; the free tier allows 100 requests a day.
+
+The free list carries the headline indexes, prices and speed, but not the
+per-benchmark scores (GPQA, IFBench, tau2 ...): those need a paid key and the
+full list, `/api/v2/language/models`, which `options.tier = "pro"` in
+`[sources.aa_llm]` selects. The old `/api/v2/data/llms/models` answers 403 to a
+key that was issued for the new API.
 
 Every key under `evaluations` is stored with its name **verbatim**, including
 ones this file has never heard of: Artificial Analysis puts a new benchmark on
@@ -27,7 +33,14 @@ from sieve.contracts import (
 )
 from sieve.sources.base import as_float, as_int, make_observation, utcnow
 
-URL = "https://artificialanalysis.ai/api/v2/data/llms/models"
+FREE_URL = "https://artificialanalysis.ai/api/v2/language/models/free"
+PRO_URL = "https://artificialanalysis.ai/api/v2/language/models"
+#: what a price row cites; the free list is the default.
+URL = FREE_URL
+
+#: A full list is two pages of 200 today. The cap keeps a runaway `has_more`
+#: from spending the free tier's 100 requests a day in one pull.
+MAX_PAGES = 10
 
 MODALITY: Modality = "llm"
 
@@ -53,11 +66,26 @@ KNOWN_FIELDS: dict[str, Unit] = {
     "tau_banking": "fraction",
 }
 
-#: throughput and latency live beside the evaluations, not inside them.
+#: throughput and latency live beside the evaluations, not inside them: at the
+#: top level in the old API, under `performance` in the new one.
 SPEED_FIELDS: dict[str, Unit] = {
     "median_output_tokens_per_second": "tokens_per_s",
     "median_time_to_first_token_seconds": "seconds",
 }
+
+#: The new API's own method, under `performance_v3`. The free list fills these
+#: and leaves the medians null, so the speed and latency axes read both.
+MEAN_FIELDS: dict[str, Unit] = {
+    "mean_output_tokens_per_second": "tokens_per_s",
+    "mean_time_to_first_token_seconds": "seconds",
+}
+
+
+def url_of(cfg: SourceConfig) -> str:
+    """The free list unless the config says the key is a paid one."""
+    tier = str(cfg.options.get("tier", "free")).strip().lower()
+    return PRO_URL if tier in ("pro", "paid", "full") else FREE_URL
+
 
 PRICE_KEYS = {
     "input": ("price_1m_input_tokens", "price_1m_input", "input"),
@@ -90,7 +118,7 @@ def model_id_of(entry: dict[str, Any]) -> str | None:
     return canonical_id(creator_slug, slug) if creator_slug else canonical_id("", slug)
 
 
-def _price_of(entry: dict[str, Any], model_id: str, at: Any) -> Price | None:
+def _price_of(entry: dict[str, Any], model_id: str, at: Any, url: str = URL) -> Price | None:
     pricing = entry.get("pricing")
     if not isinstance(pricing, dict):
         return None
@@ -113,7 +141,7 @@ def _price_of(entry: dict[str, Any], model_id: str, at: Any) -> Price | None:
         output=found["output"],
         cached_input=found["cached_input"],
         per_unit=found["blended"],
-        source_url=URL,
+        source_url=url,
         observed_at=at,
     )
 
@@ -129,19 +157,28 @@ class AALLMSource:
 
         key = cfg.key()
         headers = {"x-api-key": key} if key else {}
-        response = http.get(URL, headers=headers)
-        if response.status != 200:
-            result.warnings.append(
-                f"aa_llm: HTTP {response.status} from {URL}"
-                + ("" if key else f" (no key in {cfg.key_env or 'the environment'})")
-            )
-            result.ok = False
-            result.rate_limit = http.rate_limit()
-            return result
-
-        body = response.body if isinstance(response.body, dict) else {}
-        raw = body.get("data")
-        entries: list[Any] = raw if isinstance(raw, list) else []
+        url = url_of(cfg)
+        entries: list[Any] = []
+        for page in range(1, MAX_PAGES + 1):
+            response = http.get(url, headers=headers, params={"page": str(page)})
+            if response.status != 200:
+                result.warnings.append(
+                    f"aa_llm: HTTP {response.status} from {url} (page {page})"
+                    + ("" if key else f" (no key in {cfg.key_env or 'the environment'})")
+                )
+                result.ok = False
+                if page == 1:
+                    result.rate_limit = http.rate_limit()
+                    return result
+                break  # keep what the earlier pages brought, but say the pull failed
+            body = response.body if isinstance(response.body, dict) else {}
+            raw = body.get("data")
+            entries.extend(raw if isinstance(raw, list) else [])
+            pagination = body.get("pagination")
+            if not (isinstance(pagination, dict) and pagination.get("has_more")):
+                break
+        else:
+            result.warnings.append(f"aa_llm: stopped after {MAX_PAGES} pages; more were offered")
         if not entries:
             result.warnings.append("aa_llm: the payload carried no `data` list")
 
@@ -176,7 +213,7 @@ class AALLMSource:
 
             result.observations.extend(self._observations(entry, model_id, at, unknown))
 
-            price = _price_of(entry, model_id, at)
+            price = _price_of(entry, model_id, at, url)
             if price is not None:
                 result.prices.append(price)
 
@@ -219,13 +256,21 @@ class AALLMSource:
                 if observation is not None:
                     out.append(observation)
 
-        for field, unit in SPEED_FIELDS.items():
+        performance = entry.get("performance")
+        medians = performance if isinstance(performance, dict) else {}
+        v3 = entry.get("performance_v3")
+        means = v3 if isinstance(v3, dict) else {}
+        speed = [
+            (field, unit, entry.get(field, medians.get(field)))
+            for field, unit in SPEED_FIELDS.items()
+        ] + [(field, unit, means.get(field)) for field, unit in MEAN_FIELDS.items()]
+        for field, unit, value in speed:
             observation = make_observation(
                 model_id=model_id,
                 modality=MODALITY,
                 source=self.name,
                 field=field,
-                value=entry.get(field),
+                value=value,
                 unit=unit,
                 n=as_int(entry.get("median_samples")),
                 observed_at=at,

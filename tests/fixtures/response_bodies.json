@@ -304,6 +304,14 @@
        "source": "aa_llm",
        "transform": "neg_log",
        "weight": 1.0
+      },
+      {
+       "field": "mean_time_to_first_token_seconds",
+       "min_n": null,
+       "phase": 2,
+       "source": "aa_llm",
+       "transform": "neg_log",
+       "weight": 1.0
       }
      ],
      "higher_is_better": true,
@@ -409,6 +417,14 @@
        "field": "median_output_tokens_per_second",
        "min_n": null,
        "phase": 1,
+       "source": "aa_llm",
+       "transform": "identity",
+       "weight": 1.0
+      },
+      {
+       "field": "mean_output_tokens_per_second",
+       "min_n": null,
+       "phase": 2,
        "source": "aa_llm",
        "transform": "identity",
        "weight": 1.0
@@ -1451,7 +1467,7 @@
       "output": 9.0,
       "per_unit": 3.375,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1482,7 +1498,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1513,7 +1529,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1624,7 +1640,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1735,7 +1751,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1799,7 +1815,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1830,7 +1846,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1864,7 +1880,7 @@
       "output": 3.75,
       "per_unit": 1.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1895,7 +1911,7 @@
       "output": 4.25,
       "per_unit": 2.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1929,7 +1945,7 @@
       "output": 4.25,
       "per_unit": 2.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1961,7 +1977,7 @@
       "output": 20.0,
       "per_unit": 8.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -1992,7 +2008,7 @@
       "output": 20.0,
       "per_unit": 8.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -2026,7 +2042,7 @@
       "output": 12.0,
       "per_unit": 4.5,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -2059,7 +2075,7 @@
       "output": 50.0,
       "per_unit": 20.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -2090,7 +2106,7 @@
       "output": 50.0,
       "per_unit": 20.0,
       "source": "aa_llm",
-      "source_url": "https://artificialanalysis.ai/api/v2/data/llms/models",
+      "source_url": "https://artificialanalysis.ai/api/v2/language/models/free",
       "tier": null,
       "unit": "usd_per_1m_tokens"
      },
@@ -8494,6 +8510,7 @@
  },
  "/v1/status": {
   "body": {
+   "alerts": [],
    "pulled_at": null,
    "ran_at": null,
    "reachable": 10,
@@ -8568,6 +8585,24 @@
      "next_fire": null,
      "step": "ship_profiles",
      "timezone": "America/Toronto"
+    }
+   ],
+   "sources": [
+    {
+     "failures_in_row": 0,
+     "last_error": null,
+     "last_failed_at": null,
+     "last_ok_at": null,
+     "source": "openrouter",
+     "stale": false
+    },
+    {
+     "failures_in_row": 0,
+     "last_error": null,
+     "last_failed_at": null,
+     "last_ok_at": null,
+     "source": "aa_llm",
+     "stale": false
     }
    ],
    "sources_enabled": 2,

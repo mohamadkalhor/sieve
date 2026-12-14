@@ -128,7 +128,7 @@ def test_aa_llm_stores_unknown_evaluation_keys_and_says_so(
     only that an unmapped key is stored, warned about, and given the unit its
     name implies.
     """
-    slug = fixture_slug("https://artificialanalysis.ai/api/v2/data/llms/models")
+    slug = fixture_slug("https://artificialanalysis.ai/api/v2/language/models/free")
     body = json.loads((FIXTURES / f"{slug}.json").read_text(encoding="utf-8"))
     body["data"][0]["evaluations"]["aa_briefcase"] = 0.5
     body["data"][0]["evaluations"]["coding_agent_index"] = 50
@@ -455,7 +455,7 @@ def test_the_recordings_match_what_the_manifest_claims(player: FixturePlayer) ->
         # still named for its request
         assert f"{fixture_slug(entry['url'], _params_of(entry))}.json" == Path(name).name
 
-    llms = manifest["artificialanalysis_ai_api_v2_data_llms_models.json"]
+    llms = manifest["artificialanalysis_ai_api_v2_language_models_free.json"]
     assert llms["rows_published"] == 644, "the figure the phase 1 report could not claim"
 
     result = AALLMSource().pull(_aa_config(), player)
