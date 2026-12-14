@@ -898,6 +898,28 @@ def cmd_export_types(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_prune(args: argparse.Namespace) -> int:
+    from sieve import runs as runs_module
+
+    cfg = _config(args)
+    store = Store(cfg.db_path)
+    try:
+        with nullcontext() if args.dry_run else store_lock(cfg):
+            outcome = runs_module.prune(cfg, store, dry_run=args.dry_run)
+            _out(outcome.summary)
+            if outcome.error:
+                _out(f"error: {outcome.error}")
+                return EXIT_ERROR
+            if args.vacuum and not args.dry_run:
+                _out("vacuum: rewriting the file; this holds the store for a while")
+                store.vacuum()
+                _out("vacuum: done")
+    except StoreBusy as busy:
+        _out(str(busy))
+        return EXIT_ERROR
+    return EXIT_OK
+
+
 def cmd_migrate(args: argparse.Namespace) -> int:
     cfg = _config(args)
     store = Store(cfg.db_path)
@@ -993,6 +1015,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", default="web/src/lib/types.ts")
     p.add_argument("--check", action="store_true", help="fail if the file was stale")
     p.set_defaults(func=cmd_export_types)
+
+    p = sub.add_parser("prune", help="trim old history to the limits in [store]")
+    p.add_argument("--dry-run", action="store_true", help="count what would go; remove nothing")
+    p.add_argument(
+        "--vacuum", action="store_true", help="then rewrite the file to give the space back"
+    )
+    p.set_defaults(func=cmd_prune)
 
     p = sub.add_parser("migrate", help="apply pending store migrations")
     p.set_defaults(func=cmd_migrate)

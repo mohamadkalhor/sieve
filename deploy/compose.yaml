@@ -23,7 +23,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
-    mem_limit: 400m
+    # Matches MemoryMax in deploy/sieve.service; 400m is the figure that once
+    # stopped the service answering for twenty-two minutes.
+    mem_limit: 1g
     healthcheck:
       test: ['CMD', 'python', '-c', "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8110/healthz').status==200 else 1)"]
       interval: 30s

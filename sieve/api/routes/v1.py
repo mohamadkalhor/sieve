@@ -1842,6 +1842,7 @@ def get_status(request: Request, sections: str | None = None, _: Read = None) ->
     # holding four thousand calls, because none of them were from the last day.
     calls = store.db.execute("SELECT COUNT(*) AS n, MAX(at) AS last FROM telemetry").fetchone()
     from sieve import alerts as alerts_module
+    from sieve import memory as memory_module
     from sieve import runs as runs_module
     from sieve.api.auth import gate_identity
 
@@ -1884,6 +1885,7 @@ def get_status(request: Request, sections: str | None = None, _: Read = None) ->
         # The newest row per sender. A sender resumes from its own mark, not from
         # `telemetry_at`, which another sender may have moved past its calls.
         "telemetry_marks": store.telemetry_marks(),
+        "memory": {**memory_module.snapshot(), "views": len(store.cache)},
         "sources": alerts_module.sources_block(cfg, store),
         "alerts": alerts_module.alerts(cfg, store),
         "user": (
@@ -2098,11 +2100,13 @@ def put_alias(
     ).fetchone():
         return error(400, "unknown_model", f"no model {model_id!r} for modality {modality!r}")
     store.put_alias(alias, modality, model_id)  # type: ignore[arg-type]
-    store.db.execute(
-        "UPDATE reachable SET model_id=? WHERE local_id=? AND model_id IS NULL",
-        (model_id, alias),
-    )
-    store.db.commit()
+    # Through the store's write lock (review L2): a bare execute and commit
+    # here could interleave with another writer's transaction.
+    with store.tx() as db:
+        db.execute(
+            "UPDATE reachable SET model_id=? WHERE local_id=? AND model_id IS NULL",
+            (model_id, alias),
+        )
     return {"alias": alias, "model_id": model_id, "actor": token.name}
 
 

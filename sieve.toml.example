@@ -3,6 +3,11 @@
 
 [store]
 path = "data/sieve.db"
+# Pruned at the end of every `full` run. The latest score, price, decision and
+# ranking of each thing always stays, however old.
+# history_days = 90   # scores, prices, decisions
+# ranking_days = 7    # stored rankings
+# run_log_days = 30   # finished runs and their logs
 
 [server]
 host = "127.0.0.1"

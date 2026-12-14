@@ -40,6 +40,29 @@ from sieve.store.cache import SnapshotCache
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 TELEMETRY_RETENTION_DAYS = 30
+#: Retention (review M3). Scores, prices and decisions keep this many days of
+#: history, and the latest row of each always stays however old it is.
+HISTORY_RETENTION_DAYS = 90
+#: Rankings are rebuilt every run and are large (up to 1.4 MB each), so they
+#: keep a week; the newest of each seat always stays.
+RANKING_RETENTION_DAYS = 7
+#: How many rows one delete takes, so a first prune of a large store never
+#: holds the write lock for long: other writers get in between batches.
+PRUNE_BATCH = 20_000
+
+#: What "the same thing measured again" means for each pruned table. A row is
+#: removed only when it is older than the cutoff *and* a newer row with the
+#: same key exists, so a model that no source has re-measured for a year keeps
+#: its last score.
+_PRUNE_KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "observations": ("observed_at", ("{t}.model_id", "{t}.modality", "{t}.source", "{t}.field")),
+    "prices": (
+        "observed_at",
+        ("{t}.model_id", "{t}.source", "IFNULL({t}.modality,'')", "IFNULL({t}.tier,'')"),
+    ),
+    "decisions": ("at", ("{t}.profile",)),
+    "rankings": ("at", ("{t}.profile", "IFNULL({t}.owner_id,'')")),
+}
 
 
 @dataclass(frozen=True)
@@ -1152,3 +1175,62 @@ class Store:
         with self.tx() as db:
             cur = db.execute("DELETE FROM telemetry WHERE at < ?", (cutoff,))
         return int(cur.rowcount)
+
+    def prune(
+        self,
+        *,
+        history_days: int = HISTORY_RETENTION_DAYS,
+        ranking_days: int = RANKING_RETENTION_DAYS,
+        dry_run: bool = False,
+    ) -> dict[str, int]:
+        """Remove history older than the retention, keeping the latest of each.
+
+        Observations, prices and decisions keep `history_days`; rankings keep
+        `ranking_days`. Each table is walked in rowid windows of `PRUNE_BATCH`,
+        one short write per window, so the service keeps answering while a
+        large store is trimmed. `dry_run` counts what would go and removes
+        nothing. Space comes back to the disk only after `VACUUM` (`sieve
+        prune --vacuum`); until then SQLite reuses the freed pages.
+        """
+        removed: dict[str, int] = {}
+        for table, (stamp, key) in _PRUNE_KEYS.items():
+            days = ranking_days if table == "rankings" else history_days
+            cutoff = _iso(now() - timedelta(days=days))
+            removed[table] = self._prune_table(table, stamp, key, cutoff, dry_run=dry_run)
+        return removed
+
+    def _prune_table(
+        self, table: str, stamp: str, key: tuple[str, ...], cutoff: str, *, dry_run: bool
+    ) -> int:
+        bounds = self.db.execute(
+            f"SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM {table}"
+        ).fetchone()
+        if bounds["lo"] is None:
+            return 0
+        same = " AND ".join(f"{c.format(t='n')} = {c.format(t='o')}" for c in key)
+        # Older than the cutoff, and something newer with the same key exists.
+        doomed = (
+            f"SELECT o.rowid FROM {table} o WHERE o.rowid BETWEEN ? AND ? AND o.{stamp} < ?"
+            f" AND EXISTS (SELECT 1 FROM {table} n WHERE {same} AND n.{stamp} > o.{stamp})"
+        )
+        total = 0
+        lo, hi = int(bounds["lo"]), int(bounds["hi"])
+        for start in range(lo, hi + 1, PRUNE_BATCH):
+            window = (start, start + PRUNE_BATCH - 1, cutoff)
+            if dry_run:
+                row = self.db.execute(f"SELECT COUNT(*) AS c FROM ({doomed})", window).fetchone()
+                total += int(row["c"])
+                continue
+            with self.tx() as db:
+                cur = db.execute(f"DELETE FROM {table} WHERE rowid IN ({doomed})", window)
+                total += int(cur.rowcount)
+        if total and not dry_run:
+            self.invalidate_views()
+        return total
+
+    def vacuum(self) -> None:
+        """Give freed pages back to the disk. Takes the write lock for its whole
+        length (minutes on a large store), so run it by hand at a quiet time."""
+        with self.tx() as db:
+            db.commit()
+            db.execute("VACUUM")

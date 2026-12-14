@@ -57,17 +57,25 @@ VOLATILE = {
     "pulled_at",
     "exported_at",
 }
+#: Blocks whose numbers depend on the machine the test runs on, not the code:
+#: only their keys are compared.
+MACHINE = {"memory"}
 
 
 def _scrub(value: Any) -> Any:
     if isinstance(value, dict):
-        return {
-            k: (re.sub(r"\d", "9", v) if k in VOLATILE and isinstance(v, str) else _scrub(v))
-            for k, v in value.items()
-        }
+        return {k: _scrub_field(k, v) for k, v in value.items()}
     if isinstance(value, list):
         return [_scrub(v) for v in value]
     return value
+
+
+def _scrub_field(key: str, value: Any) -> Any:
+    if key in MACHINE and isinstance(value, dict):
+        return {k: "machine" for k in value}
+    if key in VOLATILE and isinstance(value, str):
+        return re.sub(r"\d", "9", value)
+    return _scrub(value)
 
 
 def _diff(a: Any, b: Any, path: str = "") -> str | None:

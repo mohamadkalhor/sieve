@@ -33,4 +33,16 @@ are listed here so nobody is surprised by them:
 | --- | --- | --- |
 | feed | Hourly: sends the gateway's real calls to `POST /v1/telemetry`. | Should resume from its own mark, `telemetry_marks.<its token name>` in `/v1/status`, not from `telemetry_at`. To come into the repo. |
 | probe | Every 15 minutes: sends a test call to each seat's models and re-ships the seats. | To be turned off: one update a day is enough. Not coming into the repo. |
-| prune | Nightly: deletes old rows from outside the app. | To be replaced by retention inside sieve. |
+| prune | Nightly: deletes old rows from outside the app. | Replaced: every `full` run now prunes to the limits in `[store]`. Once that is deployed, run `sieve prune --vacuum` once at a quiet time to give the space back, then remove the server script and its timer. |
+
+## Retention
+
+The end of every `full` run trims history to the limits in `[store]`
+(`history_days` 90, `ranking_days` 7, `run_log_days` 30 by default). The latest
+score, price, decision and ranking of each thing always stays. `sieve prune
+--dry-run` shows what would go. Freed space is reused by SQLite; `sieve prune
+--vacuum` gives it back to the disk and holds the store while it runs.
+
+`/v1/status` carries `memory`: the process's size and peak in MiB and, under
+systemd, the unit's own figure and its limit. Look there before changing
+`MemoryMax`.

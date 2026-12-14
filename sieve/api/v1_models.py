@@ -85,6 +85,9 @@ class StatusResponse(_Open):
     telemetry_at: str | None = None
     #: The newest telemetry row per sender (the name of the token that posted it).
     telemetry_marks: dict[str, str] = {}
+    #: MiB: this process (`rss`, `peak`), its systemd unit (`unit`, `unit_peak`,
+    #: `limit`) where there is one, and how many built views are cached.
+    memory: dict[str, Any] = {}
     #: Each enabled source: when it last pulled cleanly, and whether it is stale.
     sources: list[dict[str, Any]] = []
     #: Plain sentences for what needs a look -- a stale source, failing runs.

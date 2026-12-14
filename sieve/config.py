@@ -23,6 +23,13 @@ DEFAULT_CONFIG = "sieve.toml"
 class StoreConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     path: str = "data/sieve.db"
+    #: Days of score, price and decision history to keep; the latest of each
+    #: always stays. Pruned at the end of every `full` run.
+    history_days: int = Field(default=90, ge=1)
+    #: Days of stored rankings to keep; the newest of each seat always stays.
+    ranking_days: int = Field(default=7, ge=1)
+    #: Days of finished runs and their logs to keep.
+    run_log_days: int = Field(default=30, ge=1)
 
 
 class ServerConfig(BaseModel):

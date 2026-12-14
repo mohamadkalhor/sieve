@@ -394,7 +394,7 @@ read needs a live gate session or a bearer.
 | GET · PUT /v1/config?dry_run=&prune= | – · profiles:write (admin to touch `connectors`) | the whole box as one document (profiles, axes, multipliers, connector shells — never a token) · applies it, or with `dry_run=1` returns only the diff it would apply; 400 `bad_config`; a bundle that adds, changes or prunes a connector is refused 403 `not_allowed` without the `admin` scope, whole, and a bundle that leaves them as they are needs none |
 | GET /v1/guide | – | text/markdown, `OPERATING.md` — how to drive this box, for an agent that arrived with no other context |
 | GET /v1/me | – | the seat this call is answered from: user_id, email, role, slug, counts. A box with no sign-ins answers `user_id: null`, role `owner` |
-| GET · POST /v1/tokens · DELETE /v1/tokens/{id} | profiles:write | script tokens for the signed-in seat: list · mint (**the secret is in that reply and nowhere else**; 403 `scope_refused` when the role cannot grant it, 409 `exists` on a repeated name) · revoke. 409 `no_identity` where nobody has signed in |
+| GET · POST /v1/tokens · DELETE /v1/tokens/{id} | profiles:write | script tokens for the signed-in seat: list · mint (**the secret is in that reply and nowhere else**; an optional `expires_in_days` gives it an end date; 403 `scope_refused` when the role cannot grant it, 409 `exists` on a repeated name) · revoke. 409 `no_identity` where nobody has signed in |
 
 ### Runs (AMS-31)
 

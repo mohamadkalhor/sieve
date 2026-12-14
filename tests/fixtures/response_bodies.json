@@ -8511,6 +8511,14 @@
  "/v1/status": {
   "body": {
    "alerts": [],
+   "memory": {
+    "limit": "machine",
+    "peak": "machine",
+    "rss": "machine",
+    "unit": "machine",
+    "unit_peak": "machine",
+    "views": "machine"
+   },
    "pulled_at": null,
    "ran_at": null,
    "reachable": 10,

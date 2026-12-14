@@ -112,9 +112,12 @@ def post_token(
             "scope_refused",
             f"your role cannot grant {', '.join(sorted(wanted - allowed))}",
         )
+    days = body.get("expires_in_days")
+    if days is not None and (isinstance(days, bool) or not isinstance(days, int)):
+        return error(400, "bad_token", "expires_in_days is a whole number of days")
     try:
         made, secret = script_tokens.mint(
-            store_of(request), owner_id, str(body.get("name") or ""), wanted
+            store_of(request), owner_id, str(body.get("name") or ""), wanted, days
         )
     except ValueError as exc:
         return error(400, "bad_token", str(exc))
