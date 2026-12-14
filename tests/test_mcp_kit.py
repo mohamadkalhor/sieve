@@ -111,8 +111,11 @@ def test_a_read_tool_answers_what_its_route_answers(on: TestClient) -> None:
         if isinstance(wanted, list):  # a list answer travels as {"result": [...]}
             wanted = {"result": wanted}
         got = by_tool["structuredContent"]
-        for stamp in ("exported_at", "computed_at"):  # the moment it was asked
-            got.pop(stamp, None), wanted.pop(stamp, None)
+        # The moment it was asked, and the machine's live memory figures, which
+        # move between the two calls when the tests run inside a busy cgroup
+        # (a deploy check on the server, say).
+        for live in ("exported_at", "computed_at", "memory"):
+            got.pop(live, None), wanted.pop(live, None)
         assert got == wanted, name
 
 
