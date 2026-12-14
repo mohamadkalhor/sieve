@@ -32,7 +32,7 @@ export default defineConfig({
     stderr: 'pipe',
     env: {
       SIEVE_PORT: String(PORT),
-      SIEVE_TOKENS: process.env.SIEVE_TOKENS ?? 'ci:read,profiles:write,apply,telemetry:ci-secret'
+      SIEVE_TOKENS: process.env.SIEVE_TOKENS ?? 'ci:read,profiles:write,apply,telemetry,admin:ci-secret'
     }
   }
 });

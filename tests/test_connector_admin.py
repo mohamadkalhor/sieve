@@ -244,8 +244,8 @@ def test_a_viewer_may_not_manage_a_connector(client: TestClient) -> None:
 
     refusals(client, connector_id)
 
-    # gate v2's viewer keeps `profiles:write` on her own rows, and only that.
-    assert client.put("/v1/profiles/judge/settings", json={"ship": 3}).status_code == 200
+    # A viewer only reads (review M6): no writes, no shipping.
+    assert client.put("/v1/profiles/judge/settings", json={"ship": 3}).status_code == 403
     assert client.post("/v1/profiles/judge/apply").status_code == 403
 
 

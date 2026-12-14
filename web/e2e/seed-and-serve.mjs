@@ -108,7 +108,7 @@ const env = {
   SIEVE_FIXTURES: '1',
   SIEVE_CONFIG: config,
   ARTIFICIAL_ANALYSIS_API_KEY: 'fixture-mode',
-  SIEVE_TOKENS: process.env.SIEVE_TOKENS ?? 'ci:read,profiles:write,apply,telemetry:ci-secret'
+  SIEVE_TOKENS: process.env.SIEVE_TOKENS ?? 'ci:read,profiles:write,apply,telemetry,admin:ci-secret'
 };
 
 const run = (args) => {

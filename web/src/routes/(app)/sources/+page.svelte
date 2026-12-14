@@ -91,7 +91,7 @@
 {#if !session.signedIn}
 
 <label class="token">
-  <span>Token (apply to pull; profiles:write for aliases)</span>
+  <span>Token (apply to pull; admin for aliases)</span>
   <input type="password" bind:value={token} placeholder="a token with apply" autocomplete="off" />
 </label>
 

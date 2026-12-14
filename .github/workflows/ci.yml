@@ -138,7 +138,7 @@ jobs:
 
       - name: playwright smoke against a real server
         env:
-          SIEVE_TOKENS: 'ci:read,profiles:write,apply,telemetry:ci-secret'
+          SIEVE_TOKENS: 'ci:read,profiles:write,apply,telemetry,admin:ci-secret'
         working-directory: web
         run: pnpm exec playwright test
 

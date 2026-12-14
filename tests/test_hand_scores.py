@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
 from sieve.api.app import create_app
@@ -100,9 +101,16 @@ def test_a_router_combo_is_not_a_model(workspace: Config) -> None:
 
 
 def test_an_unknown_model_can_be_linked_and_pinned_without_a_score(
-    workspace: Config,
+    workspace: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Pinning needs a catalogue id; linking gives one and puts it in the pool."""
+    """Pinning needs a catalogue id; linking gives one and puts it in the pool.
+
+    Linking makes a catalogue entry every person shares, so it needs `admin`
+    (review M6); the ops token is given it here, and without it is refused.
+    """
+    monkeypatch.setenv(
+        "SIEVE_TOKENS", "ops:read,profiles:write,apply,admin:s3cret;plain:read,profiles:write:plain"
+    )
     _serve_a_mystery(workspace)
     with TestClient(create_app(workspace)) as client:
         before = client.post("/v1/profiles/coder/preview", json={}).json()
@@ -110,6 +118,9 @@ def test_an_unknown_model_can_be_linked_and_pinned_without_a_score(
         assert all(isinstance(m["scored"], bool) for m in before["pool"])
 
         assert client.post("/v1/unscored/link", json={"local_id": MYSTERY}).status_code == 401
+        plain = {"Authorization": "Bearer plain"}
+        refused = client.post("/v1/unscored/link", json={"local_id": MYSTERY}, headers=plain)
+        assert refused.status_code == 403
         missing = client.post("/v1/unscored/link", json={"local_id": "ag/nope"}, headers=AUTH)
         assert missing.status_code == 404
         linked = client.post(
